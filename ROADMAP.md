@@ -89,6 +89,8 @@ This checklist is based on source inspection, not a successful device test or pe
 - [x] UI supports manually entering a share ID, filtering entries, bundle, stream and download actions.
 - [~] No share-discovery/share-switcher control; user must know and enter the ID.
 - [~] Analytics counters exist in server memory (activeStreams and totalBytesServed) but are not exposed through a status API or surfaced in the UI.
+- [~] Shares UI exposes only an Edit root rule flow; policy engine/data model support path rules, but no file/folder-specific rule editor is exposed.
+- [~] Key UI creates keys with null share scope and a fixed 24-hour TTL; it does not expose share scoping, custom expiry or max-use configuration.
 - [~] Hosted UI uses innerHTML with untrusted file path/name/MIME values; see SECURITY_AUDIT.md.
 - [ ] Replace unsafe DOM construction and query-string credentials; verify mobile layout and keyboard/accessibility.
 
