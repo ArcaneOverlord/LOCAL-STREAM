@@ -1,0 +1,102 @@
+﻿================================================================================
+PROJECT: LOCAL STREAM (Android Folder Streaming & Fine-Grained Share Server)
+DOCUMENT: Engineering Roadmap + Bonus Phases (Core + Edge/Security/UX/Tests)
+AUTHOR / HANDLE: ArcaneOverlord
+DATE: December 22, 2026
+TARGET PLATFORM: Android (Kotlin, Jetpack Compose, Ktor Server CIO, SAF, Room/Store)
+MIN SDK: 26 (Android 8.0+) | TARGET SDK: 35/36
+================================================================================
+
+
+SECTION 1: CORE ROADMAP (PHASES 0 - 3)
+--------------------------------------------------------------------------------
+PHASE 0: Foundation & Project Setup
+- [x] Gradle 9.6.1 + AGP 9.3.1 (built-in Kotlin 2.3.21, Compose compiler plugin).
+- [x] AndroidManifest.xml with INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE,
+      WAKE_LOCK, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS.
+- [x] Package layout: ui/, service/, server/, security/, saf/, data/.
+
+
+PHASE 1: Fast SAF Folder Picker & Indexer
+- [x] OpenDocumentTree with persistable READ (and optional WRITE) URI grants.
+- [x] DocumentsContract cursor-based directory scanner (avoids DocumentFile IPC).
+- [x] PathGuard canonicalizer blocking "../", "%2e%2e", null bytes, leading slashes.
+- [x] 64 KB bounded streaming via ContentResolver.openInputStream().
+
+
+PHASE 2: Ktor CIO Server & Foreground Service
+- [x] Embedded Ktor CIO inside dataSync Foreground Service with StateFlow status.
+- [x] PartialContent HTTP Range seeking + AutoHeadResponse + CORS + StatusPages.
+- [x] Endpoints: GET /, GET /api/v1/tree, GET /api/v1/meta,
+      GET /stream/{shareId}/{...}, GET /download/{shareId}/{...},
+      GET /bundle/{shareId}.
+- [x] WifiLock & partial WakeLock with persistent notification Stop action.
+
+
+PHASE 3: Deterministic Policy Engine & Persistence
+- [x] Room entities/DAO + LocalStreamStore (SharedPreferences JSON fallback when
+      offline KSP version mismatches Kotlin 2.3.21).
+- [x] KeyCrypto: salted SHA-256, constant-time compare, Keystore master key.
+- [x] PolicyEngine: Exact File > Nearest Parent Folder > Share Root precedence.
+- [x] AuditLogEntity recording with ?key= stripped from logged paths.
+
+
+--------------------------------------------------------------------------------
+SECTION 2: BONUS ROADMAP (PHASES B1 - B7)
+--------------------------------------------------------------------------------
+BONUS B1: Edge-to-Edge & LAN Address Polish
+- [ ] Apply statusBarsPadding() / navigationBarsPadding() so top/bottom bars
+      never overlap Android status/navigation bars.
+- [ ] Filter link-local IPv4 and deprioritize 192.0.0.x behind LAN/hotspot
+      subnets (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
+
+
+BONUS B2: Double-Gated Write & Delete Routes
+- [ ] POST /upload/{shareId}/{path...} streaming into SAF via
+      DocumentsContract.createDocument() + 64 KB chunks.
+- [ ] DELETE /api/v1/item/{shareId}/{path...} via
+      DocumentsContract.deleteDocument().
+- [ ] Double-gate both routes: ShareEntity.hasPersistableWrite AND
+      AccessRuleEntity allowWrite / allowDelete flags.
+
+
+BONUS B3: Auto-Stop Timer Enforcement
+- [ ] Pass EXTRA_AUTO_STOP_MS into LocalStreamService.start().
+- [ ] Run cancellable coroutine countdown (15m / 1h / 4h / Never) and call
+      stopServerAndSelf() cleanly on expiry or onDestroy().
+
+
+BONUS B4: Scoped Key Usage Counters & Rate Limiting
+- [ ] Increment ApiKeyEntity.usesCount (Int) on valid scoped-key auth.
+- [ ] Enforce per-client IP sliding/fixed 60s request window (429 RATE_LIMITED).
+
+
+BONUS B5: Optional HTTPS / TLS (PKCS#12)
+- [ ] Generate or import self-signed PKCS#12 keystore in app-private filesDir.
+- [ ] Wire sslConnector option in Ktor CIO with explicit browser cert warning
+      for raw LAN IP addresses.
+
+
+BONUS B6: Responsive Hosted Web UI & Analytics View
+- [ ] Serve dark Precision Obsidian web UI on GET / with share switcher,
+      filter input, bundle link, and inline stream/download actions.
+- [ ] Surface total bytes served, blocked hits, and active streams in UI.
+
+
+BONUS B7: Unit & Integration Verification
+- [ ] Unit tests for PathGuard traversal vectors and PolicyEngine precedence.
+- [ ] Device checks: 401/403 audit redaction, Range seeking on large media,
+      notification Stop cleanup, and offline Room/Store persistence.
+
+
+--------------------------------------------------------------------------------
+SECTION 3: SECURITY CHECKLIST (NON-NEGOTIABLE)
+--------------------------------------------------------------------------------
+[ ] Strictly zero path traversal outside persisted SAF treeUri.
+[ ] Never hold entire file bytes in memory; stream in bounded buffers (64 KB).
+[ ] Default new shares to PRIVATE + READ-ONLY + KEY REQUIRED until user changes it.
+[ ] Write/Delete disabled by default and double-gated (App Rule + SAF Write Grant).
+[ ] Constant-time key comparison (MessageDigest.isEqual) to avoid timing leaks.
+[ ] Never log raw API keys in AuditLogEntity or Logcat.
+[ ] Cleanly release WakeLock, WifiLock, streams, and Ktor engine in onDestroy().
+================================================================================
