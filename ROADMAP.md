@@ -1,0 +1,112 @@
+# Local Stream — Verified Engineering Roadmap
+
+Audit baseline: default branch main at commit 229aaf2e4af75eae465c7cc2badb9be733cfd2e0 (reviewed 22 Dec 2026).
+This checklist is based on source inspection, not a successful device test or penetration test.
+
+## Status key
+- [x] Implemented in the inspected source. Runtime/device behavior still requires normal release validation.
+- [~] Partially implemented, wired incorrectly, or has a material defect.
+- [ ] Not found in the inspected source.
+- [?] Cannot be verified from repository source alone.
+
+## Phase 0 — Foundation
+- [x] Android app module, Kotlin, Compose and Material 3.
+- [x] Android Gradle Plugin 9.3.1 / Kotlin 2.3.21 configuration, compile/target SDK 36, min SDK 26.
+- [x] App package separation for UI, service, server, SAF, security and persistence.
+- [x] Manifest declares network, Wi-Fi, wake-lock, foreground-service, data-sync and notification permissions.
+- [~] Build/lint validation: no CI workflow or checked-in test source set was found in the repository tree; this audit did not execute Gradle.
+
+## Phase 1 — SAF folder access and indexing
+- [x] Android OpenDocumentTree picker.
+- [x] Attempts to persist READ and WRITE URI grants; records actual persisted write grant.
+- [x] DocumentsContract cursor-based recursive indexing with depth cap.
+- [x] SAF-backed InputStream source; media stream path uses 64 KiB buffers.
+- [~] PathGuard rejects common traversal, null bytes, backslashes and malformed percent escapes, but normalizes leading/repeated slashes and does not reject encoded separators as its comment claims. URLDecoder also treats plus as a space. Add adversarial tests and define canonical URL-decoding rules.
+- [~] Recursive scan has a depth cap but no maximum entry count, byte budget, cancellation, pagination or cache. Large trees can consume substantial memory/CPU.
+
+## Phase 2 — Ktor server and foreground service
+- [x] Embedded Ktor CIO server bound to 0.0.0.0.
+- [x] Foreground service, StateFlow status, persistent notification Stop action.
+- [x] HTTP routes found: /, /api/v1/tree, /api/v1/meta, /stream, /download, /bundle, /upload and DELETE /api/v1/item.
+- [x] PartialContent, AutoHeadResponse, StatusPages and CORS plugins installed.
+- [x] Stream response reads SAF InputStream in 64 KiB chunks and closes it with use/finally.
+- [~] Upload reads request body in 64 KiB chunks but has no maximum body size, quota, timeout or concurrent-upload cap.
+- [~] Upload can return success when openOutputStream returns null; failures after createDocument can leave an incomplete document behind.
+- [~] Server returns exception cause.message in HTTP 500 responses; replace with generic client message and internal redacted diagnostics.
+- [~] CORS is configured with anyHost(); reduce to the intended local web UI origins or document why all origins are needed.
+- [~] API keys are accepted in query parameter key as well as headers; the hosted UI constructs stream/download URLs with query credentials. Prefer Authorization or X-API-Key headers and remove query-key support after migration.
+- [~] Server stop does not cancel logScope; per-IP rate-window map is never pruned.
+
+## Phase 3 — Policy, keys and persistence
+- [x] Share defaults are PRIVATE, MASTER_KEY and STREAM_ONLY; root read enabled, write/delete disabled.
+- [x] Exact path, nearest ancestor and root policy resolution implemented.
+- [x] Scoped tokens use random token material, per-token salt and SHA-256; comparison uses MessageDigest.isEqual.
+- [x] Master token is encrypted using AES-GCM with an Android Keystore key.
+- [x] Audit request path strips query parameters before persistence.
+- [~] Upload and delete handlers call PolicyEngine with STREAM_INLINE instead of UPLOAD_WRITE / DELETE_ITEM. This bypasses action-specific authorization semantics, including the intended extra-key requirement for public/no-key shares. Fix before enabling write/delete.
+- [~] Bundle endpoint checks root LIST_TREE access but only omits entries marked HIDDEN; it does not evaluate each entry's allowRead or key policy. This leaks metadata for individually restricted entries.
+- [~] Room runtime/DAO/entities exist, but KSP plugin and Room compiler are commented out. The implementation reflectively checks for LocalStreamDatabase_Impl and falls back to SharedPreferences JSON. Do not describe Room as active until annotation processing is restored and verified.
+- [~] SharedPreferences key serialization omits maxUses and usesCount on save/load. Room branch of incrementKeyUsage returns without updating the DAO. Maximum-use counters are therefore unreliable in both paths.
+- [~] clearLogs only clears the SharedPreferences fallback; it does nothing when Room DAO is active.
+- [?] Existing user data migration between SharedPreferences and Room is not implemented/verified.
+
+## Bonus B1 — Insets and LAN address ordering
+- [x] Top app bar applies statusBarsPadding().
+- [~] Bottom navigation inset behavior relies on Material3 defaults; verify on gesture and three-button navigation across supported devices.
+- [x] NetworkAddressResolver filters loopback and link-local IPv4 addresses.
+- [x] Address ordering prefers 192.168.x, 10.x and 172.x ahead of 192.0.0.x and other addresses.
+- [ ] Device validation for multiple interfaces, hotspot, VPN and Ethernet.
+
+## Bonus B2 — Double-gated write and delete
+- [x] POST /upload and DELETE /api/v1/item routes exist.
+- [x] Both handlers check persisted SAF write grant and matching allowWrite / allowDelete rule.
+- [~] Both handlers pass STREAM_INLINE into policy evaluation rather than the matching mutation action; this is a security defect and also incorrectly requires read permission for mutations.
+- [~] Upload size/quota, timeout, concurrency and partial-file cleanup are missing.
+- [ ] Tests proving unauthenticated public mutations are denied when policy requires a key.
+- [ ] Tests for parent/child rule precedence and SAF provider failure.
+
+## Bonus B3 — Auto-stop
+- [x] Service accepts EXTRA_AUTO_STOP_MS and schedules a cancellable coroutine timer.
+- [~] Settings UI changes autoStopLabel only. ViewModel starts service with port only, so the selected 15m / 1h / 4h / Never value is not passed. The service always receives its default 1h.
+- [ ] Persist selected duration and map all UI choices to milliseconds.
+- [ ] Device test expiry, manual stop, service recreation and onDestroy cleanup.
+
+## Bonus B4 — Key usage and rate limiting
+- [x] Fixed-window per-IP request limiter exists at 240 requests per minute on API routes that invoke it.
+- [~] It is not a sliding window and its client map has no expiry/size cap.
+- [~] Key-use increment is broken in DAO mode and SharedPreferences serialization drops maxUses/usesCount.
+- [ ] Add atomic DAO increment conditioned on remaining uses; persist all fields in fallback mode.
+- [ ] Bound and prune limiter state; add concurrent-request tests.
+
+## Bonus B5 — HTTPS / TLS
+- [ ] PKCS#12 import/generation.
+- [ ] Ktor SSL connector and HTTP/HTTPS endpoint selection.
+- [ ] Certificate lifecycle and trust UX.
+- [ ] Until TLS exists, clearly warn users that LAN HTTP does not encrypt credentials or media in transit.
+
+## Bonus B6 — Hosted web UI and analytics
+- [x] GET / serves an embedded HTML share browser.
+- [x] UI supports manually entering a share ID, filtering entries, bundle, stream and download actions.
+- [~] No share-discovery/share-switcher control; user must know and enter the ID.
+- [~] Analytics counters exist in server memory (activeStreams and totalBytesServed) but are not exposed through a status API or surfaced in the UI.
+- [~] Hosted UI uses innerHTML with untrusted file path/name/MIME values; see SECURITY_AUDIT.md.
+- [ ] Replace unsafe DOM construction and query-string credentials; verify mobile layout and keyboard/accessibility.
+
+## Bonus B7 — Tests and release verification
+- [ ] No app/src/test, app/src/androidTest or .github/workflows entries were found in the inspected repository tree.
+- [ ] Unit tests for PathGuard encoding/traversal vectors.
+- [ ] Unit tests for PolicyEngine precedence, visibility, action-specific authorization and key expiry/use limits.
+- [ ] Server integration tests for 401/403, bundle metadata filtering, rate limits, upload/delete gates and error redaction.
+- [ ] Device tests for SAF provider behavior, large-file Range requests, interrupted streams, service Stop/auto-stop and process death.
+- [ ] Build, lint, dependency verification and release/R8 smoke test on the intended AndroidIDE/Code On The Go environment.
+
+## Recommended implementation order
+1. P0: Fix mutation authorization action; fix bundle per-entry authorization; eliminate hosted UI stored XSS; remove query-string credential use; stop returning exception messages.
+2. P1: Add upload limits, timeouts, concurrency limits and partial-document cleanup; cap/prune rate-limit state; fix key counters and fallback serialization.
+3. P1: Wire auto-stop selection; restore Room processor or formally standardize and test SharedPreferences storage; fix clearLogs behavior.
+4. P2: Add unit/integration/device tests and CI; test API 26–36 foreground-service lifecycle.
+5. P2: Finish hosted UI analytics/share discovery, refine insets and validate LAN address behavior.
+6. P3: Implement optional TLS with explicit certificate/trust UX.
+
+## Audit scope and limitations
+Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. No application code was changed by this audit. This is static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed.
