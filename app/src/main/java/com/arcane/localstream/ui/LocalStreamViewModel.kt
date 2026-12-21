@@ -10,7 +10,7 @@ import com.arcane.localstream.data.ApiKeyEntity
 import com.arcane.localstream.data.AuditLogEntity
 import com.arcane.localstream.data.DownloadPolicy
 import com.arcane.localstream.data.KeyPolicy
-import com.arcane.localstream.data.LocalStreamDatabase
+import com.arcane.localstream.data.LocalStreamStore
 import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.security.KeyCrypto
@@ -49,7 +49,7 @@ data class DashboardUiState(
 
 class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val dao = LocalStreamDatabase.getInstance(app).dao()
+    private val store = LocalStreamStore.getInstance(app)
 
     private val _tab = MutableStateFlow(AppTab.SERVER)
     private val _port = MutableStateFlow(LocalStreamService.DEFAULT_PORT)
@@ -64,9 +64,9 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         _port,
         _autoStopLabel,
         LocalStreamService.status,
-        dao.observeShares(),
-        dao.observeActiveKeys(),
-        dao.observeRecentLogs(200),
+        store.observeShares(),
+        store.observeActiveKeys(),
+        store.observeRecentLogs(200),
         _lastGeneratedKey,
         _masterKey,
         _showQrSheet,
@@ -97,7 +97,11 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            _masterKey.value = KeyCrypto.getOrCreateMasterKey(getApplication())
+            _masterKey.value = try {
+                KeyCrypto.getOrCreateMasterKey(getApplication())
+            } catch (_: Throwable) {
+                null
+            }
         }
     }
 
@@ -137,7 +141,6 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         try {
             ctx.contentResolver.takePersistableUriPermission(treeUri, flags)
         } catch (_: SecurityException) {
-            // Read-only fallback
             try {
                 ctx.contentResolver.takePersistableUriPermission(
                     treeUri,
@@ -152,52 +155,52 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         val shareId = "share_${UUID.randomUUID().toString().take(8)}"
+        val share = ShareEntity(
+            id = shareId,
+            alias = alias.ifBlank { treeUri.lastPathSegment ?: "SAF Share" },
+            treeUri = treeUri.toString(),
+            hasPersistableWrite = hasWrite,
+            isEnabled = true,
+            defaultVisibility = Visibility.PRIVATE,
+            defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+            defaultDownloadPolicy = DownloadPolicy.STREAM_ONLY,
+            createdAtEpochMs = System.currentTimeMillis()
+        )
+        val rootRule = AccessRuleEntity(
+            id = "rule_${UUID.randomUUID().toString().take(8)}",
+            shareId = shareId,
+            relativePath = "",
+            visibility = Visibility.PRIVATE,
+            allowRead = true,
+            allowWrite = false,
+            allowDelete = false,
+            downloadPolicy = DownloadPolicy.STREAM_ONLY,
+            keyPolicy = KeyPolicy.MASTER_KEY,
+            requiredKeyId = null
+        )
+
         viewModelScope.launch {
-            val share = ShareEntity(
-                id = shareId,
-                alias = alias.ifBlank { treeUri.lastPathSegment ?: "SAF Share" },
-                treeUri = treeUri.toString(),
-                hasPersistableWrite = hasWrite,
-                isEnabled = true,
-                defaultVisibility = Visibility.PRIVATE,
-                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
-                defaultDownloadPolicy = DownloadPolicy.STREAM_ONLY,
-                createdAtEpochMs = System.currentTimeMillis()
-            )
-            dao.upsertShare(share)
-            dao.upsertRule(
-                AccessRuleEntity(
-                    id = "rule_${UUID.randomUUID().toString().take(8)}",
-                    shareId = shareId,
-                    relativePath = "",
-                    visibility = Visibility.PRIVATE,
-                    allowRead = true,
-                    allowWrite = false,
-                    allowDelete = false,
-                    downloadPolicy = DownloadPolicy.STREAM_ONLY,
-                    keyPolicy = KeyPolicy.MASTER_KEY,
-                    requiredKeyId = null
-                )
-            )
+            store.upsertShare(share)
+            store.upsertRule(rootRule)
         }
     }
 
     fun loadRulesForShare(shareId: String) {
         viewModelScope.launch {
-            _selectedShareRules.value = dao.getRulesForShare(shareId)
+            _selectedShareRules.value = store.getRulesForShare(shareId)
         }
     }
 
     fun saveRule(rule: AccessRuleEntity) {
         viewModelScope.launch {
-            dao.upsertRule(rule)
-            _selectedShareRules.value = dao.getRulesForShare(rule.shareId)
+            store.upsertRule(rule)
+            _selectedShareRules.value = store.getRulesForShare(rule.shareId)
         }
     }
 
     fun toggleShareEnabled(share: ShareEntity) {
         viewModelScope.launch {
-            dao.upsertShare(share.copy(isEnabled = !share.isEnabled))
+            store.upsertShare(share.copy(isEnabled = !share.isEnabled))
         }
     }
 
@@ -208,19 +211,19 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         val expiresAt = ttlHours?.let { now + it * 3_600_000L }
 
+        val entity = ApiKeyEntity(
+            id = "key_${UUID.randomUUID().toString().take(8)}",
+            label = label.ifBlank { "Scoped Key" },
+            keyHash = hashHex,
+            saltHex = saltHex,
+            scopeShareId = scopeShareId,
+            expiresAtEpochMs = expiresAt,
+            isActive = true,
+            createdAtEpochMs = now
+        )
+
         viewModelScope.launch {
-            dao.upsertKey(
-                ApiKeyEntity(
-                    id = "key_${UUID.randomUUID().toString().take(8)}",
-                    label = label.ifBlank { "Scoped Key" },
-                    keyHash = hashHex,
-                    saltHex = saltHex,
-                    scopeShareId = scopeShareId,
-                    expiresAtEpochMs = expiresAt,
-                    isActive = true,
-                    createdAtEpochMs = now
-                )
-            )
+            store.upsertKey(entity)
             _lastGeneratedKey.value = rawToken
         }
     }
@@ -231,7 +234,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
     fun revokeKey(keyId: String) {
         viewModelScope.launch {
-            dao.revokeKey(keyId)
+            store.revokeKey(keyId)
         }
     }
 }

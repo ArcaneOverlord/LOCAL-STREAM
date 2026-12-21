@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,6 +114,7 @@ fun LocalStreamApp(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ObsidianTokens.Surface)
+                    .statusBarsPadding()
             ) {
                 Row(
                     modifier = Modifier
@@ -259,6 +261,7 @@ private fun ServerDashboardTab(
 ) {
     val isRunning = state.serverStatus is ServerStatus.Running
     val isError = state.serverStatus is ServerStatus.Error
+    val totalBytes = remember(state.logs) { state.logs.sumOf { it.bytesSent } }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -441,9 +444,9 @@ private fun ServerDashboardTab(
                 )
                 TelemetryCard(
                     modifier = Modifier.weight(1f),
-                    title = "Active keys",
-                    value = "${state.keys.size}",
-                    subtitle = "${state.shares.count { it.isEnabled }} shares live",
+                    title = "Bytes served",
+                    value = formatBytesCompact(totalBytes),
+                    subtitle = "${state.keys.size} keys · ${state.shares.count { it.isEnabled }} live",
                     accent = ObsidianTokens.Primary
                 )
             }
@@ -523,6 +526,15 @@ private fun ServerDashboardTab(
             }
         }
     }
+}
+
+private fun formatBytesCompact(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return String.format("%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024.0) return String.format("%.1f MB", mb)
+    return String.format("%.2f GB", mb / 1024.0)
 }
 
 @Composable

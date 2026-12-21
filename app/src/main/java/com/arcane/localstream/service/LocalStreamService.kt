@@ -12,12 +12,19 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import com.arcane.localstream.data.LocalStreamDatabase
+import com.arcane.localstream.data.LocalStreamStore
 import com.arcane.localstream.server.LocalStreamServer
 import com.arcane.localstream.server.NetworkAddressResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 sealed interface ServerStatus {
     data object Stopped : ServerStatus
@@ -31,6 +38,8 @@ class LocalStreamService : Service() {
     private var server: LocalStreamServer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var autoStopJob: Job? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,13 +51,15 @@ class LocalStreamService : Service() {
             }
             ACTION_START, null -> {
                 val port = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT) ?: DEFAULT_PORT
-                startServer(port)
+                val autoStopMs = intent?.getLongExtra(EXTRA_AUTO_STOP_MS, DEFAULT_AUTO_STOP_MS)
+                    ?: DEFAULT_AUTO_STOP_MS
+                startServer(port, autoStopMs)
             }
         }
         return START_STICKY
     }
 
-    private fun startServer(port: Int) {
+    private fun startServer(port: Int, autoStopMs: Long) {
         if (_status.value is ServerStatus.Running) return
 
         createNotificationChannel()
@@ -57,8 +68,8 @@ class LocalStreamService : Service() {
 
         try {
             acquireLocks()
-            val dao = LocalStreamDatabase.getInstance(applicationContext).dao()
-            val instance = LocalStreamServer(applicationContext, dao)
+            val store = LocalStreamStore.getInstance(applicationContext)
+            val instance = LocalStreamServer(applicationContext, store)
             instance.start(host = "0.0.0.0", port = port)
             server = instance
 
@@ -68,15 +79,29 @@ class LocalStreamService : Service() {
             val label = ips.firstOrNull()?.let { "http://$it:$port" } ?: "Port $port (no LAN IP)"
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.notify(NOTIFICATION_ID, buildNotification("Running at $label"))
+
+            scheduleAutoStop(autoStopMs)
         } catch (t: Throwable) {
             _status.value = ServerStatus.Error(t.message ?: "Failed to start server")
+            autoStopJob?.cancel()
             releaseLocks()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
 
+    private fun scheduleAutoStop(autoStopMs: Long) {
+        autoStopJob?.cancel()
+        if (autoStopMs <= 0L) return
+        autoStopJob = serviceScope.launch {
+            delay(autoStopMs)
+            stopServerAndSelf()
+        }
+    }
+
     private fun stopServerAndSelf() {
+        autoStopJob?.cancel()
+        autoStopJob = null
         try {
             server?.stop()
         } finally {
@@ -92,7 +117,7 @@ class LocalStreamService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LocalStream::ServerWakeLock").apply {
             setReferenceCounted(false)
-            acquire(4 * 60 * 60 * 1000L) // 4h safety cap
+            acquire(4 * 60 * 60 * 1000L)
         }
 
         val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -156,6 +181,8 @@ class LocalStreamService : Service() {
     }
 
     override fun onDestroy() {
+        autoStopJob?.cancel()
+        serviceScope.cancel()
         try {
             server?.stop()
         } finally {
@@ -170,7 +197,9 @@ class LocalStreamService : Service() {
         const val ACTION_START = "com.arcane.localstream.action.START"
         const val ACTION_STOP = "com.arcane.localstream.action.STOP"
         const val EXTRA_PORT = "extra_port"
+        const val EXTRA_AUTO_STOP_MS = "extra_auto_stop_ms"
         const val DEFAULT_PORT = 8080
+        const val DEFAULT_AUTO_STOP_MS = 3_600_000L
 
         private const val CHANNEL_ID = "local_stream_server_channel"
         private const val NOTIFICATION_ID = 4201
@@ -178,10 +207,11 @@ class LocalStreamService : Service() {
         private val _status = MutableStateFlow<ServerStatus>(ServerStatus.Stopped)
         val status: StateFlow<ServerStatus> = _status.asStateFlow()
 
-        fun start(context: Context, port: Int = DEFAULT_PORT) {
+        fun start(context: Context, port: Int = DEFAULT_PORT, autoStopMs: Long = DEFAULT_AUTO_STOP_MS) {
             val intent = Intent(context, LocalStreamService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PORT, port)
+                putExtra(EXTRA_AUTO_STOP_MS, autoStopMs)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

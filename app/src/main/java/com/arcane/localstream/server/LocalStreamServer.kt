@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.arcane.localstream.data.AuditLogEntity
-import com.arcane.localstream.data.LocalStreamDao
+import com.arcane.localstream.data.LocalStreamStore
 import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.saf.IndexedEntry
@@ -34,10 +34,13 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.receiveStream
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
@@ -49,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -80,6 +84,13 @@ data class MetaResponseDto(
 )
 
 @Serializable
+data class StatusDto(
+    val code: String,
+    val message: String,
+    val path: String? = null
+)
+
+@Serializable
 data class ErrorResponseDto(
     val code: String,
     val message: String
@@ -87,7 +98,7 @@ data class ErrorResponseDto(
 
 class LocalStreamServer(
     private val context: Context,
-    private val dao: LocalStreamDao,
+    private val store: LocalStreamStore,
     private val safIndexer: SafIndexer = SafIndexer(context),
     private val streamSource: SafStreamSource = SafStreamSource(context),
     private val policyEngine: PolicyEngine = PolicyEngine()
@@ -97,6 +108,10 @@ class LocalStreamServer(
 
     val activeStreams = AtomicInteger(0)
     val totalBytesServed = AtomicLong(0L)
+
+    private data class RateWindow(val windowStartMs: Long, val count: Int)
+    private val clientRateWindows = ConcurrentHashMap<String, RateWindow>()
+    private val maxRequestsPerMinute = 240
 
     fun start(host: String = "0.0.0.0", port: Int = 8080) {
         if (engine != null) return
@@ -115,6 +130,8 @@ class LocalStreamServer(
                 exposeHeader(HttpHeaders.AcceptRanges)
                 allowMethod(HttpMethod.Get)
                 allowMethod(HttpMethod.Head)
+                allowMethod(HttpMethod.Post)
+                allowMethod(HttpMethod.Delete)
             }
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true; prettyPrint = false })
@@ -132,11 +149,12 @@ class LocalStreamServer(
                 get("/") {
                     call.respondText(
                         contentType = ContentType.Text.Html,
-                        text = buildMinimalWebUiHtml()
+                        text = buildHostedWebUiHtml()
                     )
                 }
 
                 get("/api/v1/tree") {
+                    if (!checkRateLimit(call)) return@get
                     val shareId = call.request.queryParameters["shareId"]
                         ?: return@get call.respond(
                             HttpStatusCode.BadRequest,
@@ -154,8 +172,8 @@ class LocalStreamServer(
                     }
 
                     val scan = safIndexer.scanTree(Uri.parse(share.treeUri))
-                    val rules = dao.getRulesForShare(share.id)
-                    val activeKeys = dao.getActiveKeys()
+                    val rules = store.getRulesForShare(share.id)
+                    val activeKeys = store.getActiveKeys()
                     val auth = AuthContext(extractApiKey(call), masterKey)
 
                     val visibleItems = scan.entries.filter { entry ->
@@ -188,6 +206,7 @@ class LocalStreamServer(
                 }
 
                 get("/api/v1/meta") {
+                    if (!checkRateLimit(call)) return@get
                     val shareId = call.request.queryParameters["shareId"]
                         ?: return@get call.respond(
                             HttpStatusCode.BadRequest,
@@ -225,6 +244,7 @@ class LocalStreamServer(
                 }
 
                 get("/stream/{shareId}/{path...}") {
+                    if (!checkRateLimit(call)) return@get
                     handleFileTransfer(
                         call = call,
                         asAttachment = false,
@@ -234,6 +254,7 @@ class LocalStreamServer(
                 }
 
                 get("/download/{shareId}/{path...}") {
+                    if (!checkRateLimit(call)) return@get
                     handleFileTransfer(
                         call = call,
                         asAttachment = true,
@@ -243,6 +264,7 @@ class LocalStreamServer(
                 }
 
                 get("/bundle/{shareId}") {
+                    if (!checkRateLimit(call)) return@get
                     val shareId = call.parameters["shareId"]
                         ?: return@get call.respond(
                             HttpStatusCode.BadRequest,
@@ -260,7 +282,7 @@ class LocalStreamServer(
                     }
 
                     val scan = safIndexer.scanTree(Uri.parse(share.treeUri))
-                    val rules = dao.getRulesForShare(share.id)
+                    val rules = store.getRulesForShare(share.id)
                     val sb = StringBuilder()
                     sb.appendLine("# Share: ${share.alias} (${share.id})")
                     sb.appendLine("Files: ${scan.totalFiles} | Dirs: ${scan.totalDirectories} | Bytes: ${scan.totalBytes}")
@@ -276,6 +298,166 @@ class LocalStreamServer(
                     recordAudit(call, shareId, 200, payload.toByteArray().size.toLong(), "ALLOW")
                     call.respondText(payload, ContentType.Text.Plain)
                 }
+
+                post("/upload/{shareId}/{path...}") {
+                    if (!checkRateLimit(call)) return@post
+                    val shareId = call.parameters["shareId"]
+                        ?: return@post call.respond(
+                            HttpStatusCode.BadRequest,
+                            ErrorResponseDto("MISSING_SHARE_ID", "Missing shareId")
+                        )
+                    val rawPath = call.parameters.getAll("path")?.joinToString("/") ?: ""
+                    val guarded = PathGuard.normalizeRelativePath(rawPath)
+                    if (guarded !is PathGuardResult.Valid || guarded.normalizedPath.isBlank()) {
+                        recordAudit(call, shareId, 400, 0L, "INVALID_PATH")
+                        return@post call.respond(
+                            HttpStatusCode.BadRequest,
+                            ErrorResponseDto("INVALID_PATH", "Invalid upload path")
+                        )
+                    }
+
+                    val (share, decision) = evaluateRequest(
+                        call,
+                        shareId,
+                        guarded.normalizedPath,
+                        RequestedAction.STREAM_INLINE,
+                        masterKey
+                    ) ?: return@post
+
+                    if (!share.hasPersistableWrite) {
+                        recordAudit(call, shareId, 403, 0L, "NO_SAF_WRITE_GRANT")
+                        return@post call.respond(
+                            HttpStatusCode.Forbidden,
+                            ErrorResponseDto("NO_SAF_WRITE_GRANT", "SAF persistable write permission not granted")
+                        )
+                    }
+                    val rules = store.getRulesForShare(share.id)
+                    val effectiveRule = policyEngine.resolveEffectiveRule(share, guarded.normalizedPath, rules)
+                    if (!effectiveRule.allowWrite) {
+                        recordAudit(call, shareId, 403, 0L, "WRITE_NOT_ALLOWED")
+                        return@post call.respond(
+                            HttpStatusCode.Forbidden,
+                            ErrorResponseDto("WRITE_NOT_ALLOWED", "Write policy is disabled for this path")
+                        )
+                    }
+                    if (decision is PolicyDecision.Deny) {
+                        recordAudit(call, shareId, decision.httpStatus, 0L, decision.code)
+                        return@post call.respond(
+                            HttpStatusCode.fromValue(decision.httpStatus),
+                            ErrorResponseDto(decision.code, decision.reason)
+                        )
+                    }
+
+                    val fileName = guarded.normalizedPath.substringAfterLast('/')
+                    val parentRel = guarded.normalizedPath.substringBeforeLast('/', "")
+                    val parentUri = if (parentRel.isBlank()) {
+                        DocumentsContract.buildDocumentUriUsingTree(
+                            Uri.parse(share.treeUri),
+                            DocumentsContract.getTreeDocumentId(Uri.parse(share.treeUri))
+                        )
+                    } else {
+                        safIndexer.resolveDocumentUri(Uri.parse(share.treeUri), parentRel)
+                    } ?: return@post call.respond(
+                        HttpStatusCode.NotFound,
+                        ErrorResponseDto("PARENT_NOT_FOUND", "Target parent directory not found")
+                    )
+
+                    val mime = call.request.headers[HttpHeaders.ContentType] ?: "application/octet-stream"
+                    val targetUri = withContext(Dispatchers.IO) {
+                        DocumentsContract.createDocument(context.contentResolver, parentUri, mime, fileName)
+                    } ?: return@post call.respond(
+                        HttpStatusCode.InternalServerError,
+                        ErrorResponseDto("CREATE_FAILED", "Failed to create document via SAF")
+                    )
+
+                    var written = 0L
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(targetUri, "wt")?.use { out ->
+                            call.receiveStream().use { input ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    val r = input.read(buf)
+                                    if (r <= 0) break
+                                    out.write(buf, 0, r)
+                                    written += r
+                                }
+                            }
+                        }
+                    }
+
+                    recordAudit(call, shareId, 201, written, "UPLOAD_OK")
+                    call.respond(HttpStatusCode.Created, StatusDto("UPLOADED", "Uploaded $written bytes", guarded.normalizedPath))
+                }
+
+                delete("/api/v1/item/{shareId}/{path...}") {
+                    if (!checkRateLimit(call)) return@delete
+                    val shareId = call.parameters["shareId"]
+                        ?: return@delete call.respond(
+                            HttpStatusCode.BadRequest,
+                            ErrorResponseDto("MISSING_SHARE_ID", "Missing shareId")
+                        )
+                    val rawPath = call.parameters.getAll("path")?.joinToString("/") ?: ""
+                    val guarded = PathGuard.normalizeRelativePath(rawPath)
+                    if (guarded !is PathGuardResult.Valid || guarded.normalizedPath.isBlank()) {
+                        recordAudit(call, shareId, 400, 0L, "INVALID_PATH")
+                        return@delete call.respond(
+                            HttpStatusCode.BadRequest,
+                            ErrorResponseDto("INVALID_PATH", "Invalid item path")
+                        )
+                    }
+
+                    val (share, decision) = evaluateRequest(
+                        call,
+                        shareId,
+                        guarded.normalizedPath,
+                        RequestedAction.STREAM_INLINE,
+                        masterKey
+                    ) ?: return@delete
+
+                    if (!share.hasPersistableWrite) {
+                        recordAudit(call, shareId, 403, 0L, "NO_SAF_WRITE_GRANT")
+                        return@delete call.respond(
+                            HttpStatusCode.Forbidden,
+                            ErrorResponseDto("NO_SAF_WRITE_GRANT", "SAF persistable write permission not granted")
+                        )
+                    }
+                    val rules = store.getRulesForShare(share.id)
+                    val effectiveRule = policyEngine.resolveEffectiveRule(share, guarded.normalizedPath, rules)
+                    if (!effectiveRule.allowDelete) {
+                        recordAudit(call, shareId, 403, 0L, "DELETE_NOT_ALLOWED")
+                        return@delete call.respond(
+                            HttpStatusCode.Forbidden,
+                            ErrorResponseDto("DELETE_NOT_ALLOWED", "Delete policy is disabled for this path")
+                        )
+                    }
+                    if (decision is PolicyDecision.Deny) {
+                        recordAudit(call, shareId, decision.httpStatus, 0L, decision.code)
+                        return@delete call.respond(
+                            HttpStatusCode.fromValue(decision.httpStatus),
+                            ErrorResponseDto(decision.code, decision.reason)
+                        )
+                    }
+
+                    val docUri = safIndexer.resolveDocumentUri(Uri.parse(share.treeUri), guarded.normalizedPath)
+                        ?: return@delete call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorResponseDto("NOT_FOUND", "Item not found")
+                        )
+
+                    val deleted = withContext(Dispatchers.IO) {
+                        DocumentsContract.deleteDocument(context.contentResolver, docUri)
+                    }
+                    if (!deleted) {
+                        recordAudit(call, shareId, 500, 0L, "DELETE_FAILED")
+                        return@delete call.respond(
+                            HttpStatusCode.InternalServerError,
+                            ErrorResponseDto("DELETE_FAILED", "SAF deleteDocument returned false")
+                        )
+                    }
+
+                    recordAudit(call, shareId, 200, 0L, "DELETE_OK")
+                    call.respond(StatusDto("DELETED", "Removed item", guarded.normalizedPath))
+                }
             }
         }.start(wait = false)
     }
@@ -283,6 +465,30 @@ class LocalStreamServer(
     fun stop() {
         engine?.stop(gracePeriodMillis = 500, timeoutMillis = 1500)
         engine = null
+    }
+
+    private suspend fun checkRateLimit(call: ApplicationCall): Boolean {
+        val ip = call.request.local.remoteAddress
+        val now = System.currentTimeMillis()
+        var allowed = true
+        clientRateWindows.compute(ip) { _, prev ->
+            if (prev == null || now - prev.windowStartMs >= 60_000L) {
+                RateWindow(now, 1)
+            } else if (prev.count >= maxRequestsPerMinute) {
+                allowed = false
+                prev
+            } else {
+                RateWindow(prev.windowStartMs, prev.count + 1)
+            }
+        }
+        if (!allowed) {
+            recordAudit(call, null, 429, 0L, "RATE_LIMITED")
+            call.respond(
+                HttpStatusCode.TooManyRequests,
+                ErrorResponseDto("RATE_LIMITED", "Too many requests from this IP")
+            )
+        }
+        return allowed
     }
 
     private suspend fun handleFileTransfer(
@@ -379,7 +585,7 @@ class LocalStreamServer(
         action: RequestedAction,
         masterKey: String?
     ): Pair<ShareEntity, PolicyDecision>? {
-        val share = dao.getShare(shareId)
+        val share = store.getShare(shareId)
         if (share == null) {
             recordAudit(call, shareId, 404, 0L, "SHARE_NOT_FOUND")
             call.respond(
@@ -389,10 +595,11 @@ class LocalStreamServer(
             return null
         }
 
-        val rules = dao.getRulesForShare(share.id)
-        val activeKeys = dao.getActiveKeys()
+        val rules = store.getRulesForShare(share.id)
+        val activeKeys = store.getActiveKeys()
+        val providedKey = extractApiKey(call)
         val auth = AuthContext(
-            providedKey = extractApiKey(call),
+            providedKey = providedKey,
             masterKeyPlaintext = masterKey
         )
 
@@ -404,6 +611,16 @@ class LocalStreamServer(
             activeKeys = activeKeys,
             auth = auth
         )
+        if (decision is PolicyDecision.Allow && providedKey != null && providedKey != masterKey) {
+            val now = System.currentTimeMillis()
+            val matched = activeKeys.firstOrNull { key ->
+                key.isActive &&
+                    (key.expiresAtEpochMs == null || key.expiresAtEpochMs > now) &&
+                    (key.scopeShareId == null || key.scopeShareId == share.id) &&
+                    KeyCrypto.verifyToken(providedKey, key.saltHex, key.keyHash)
+            }
+            matched?.let { store.incrementKeyUsage(it.id) }
+        }
         return share to decision
     }
 
@@ -454,11 +671,11 @@ class LocalStreamServer(
         bytesSent: Long,
         outcome: String
     ) {
-        val safePath = call.request.local.uri.substringBefore('?') // strip ?key= so secrets are never logged
+        val safePath = call.request.local.uri.substringBefore('?')
         val clientIp = call.request.local.remoteAddress
         val method = call.request.local.method.value
         logScope.launch {
-            dao.insertLog(
+            store.insertLog(
                 AuditLogEntity(
                     timestampEpochMs = System.currentTimeMillis(),
                     shareId = shareId,
@@ -473,7 +690,7 @@ class LocalStreamServer(
         }
     }
 
-    private fun buildMinimalWebUiHtml(): String = """
+    private fun buildHostedWebUiHtml(): String = """
         <!doctype html>
         <html lang="en">
         <head>
@@ -481,22 +698,87 @@ class LocalStreamServer(
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>Local Stream</title>
           <style>
-            body{margin:0;padding:24px;background:#000;color:#e6e6e6;font-family:system-ui,-apple-system,sans-serif;}
-            .card{max-width:680px;margin:auto;background:#0d0d0d;border:1px solid #222;border-radius:14px;padding:20px;}
-            h1{margin:0 0 8px;font-size:20px;letter-spacing:0.3px;}
-            p{margin:0 0 12px;color:#9aa0a6;font-size:14px;}
-            code{background:#161616;padding:2px 6px;border-radius:6px;color:#8ab4f8;}
+            :root{--bg:#111317;--low:#1A1C20;--lowest:#0C0E12;--line:#424936;--fg:#E2E2E8;--muted:#C2CAB0;--lime:#CCFF80;--sky:#7BD0FF;}
+            *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;}
+            header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--lowest);border-bottom:1px solid var(--line);}
+            .brand{display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px;}
+            .ip{font-family:ui-monospace,monospace;font-size:12px;color:var(--sky);background:var(--low);border:1px solid var(--line);padding:4px 8px;border-radius:6px;}
+            main{max-width:1120px;margin:20px auto;padding:0 16px;display:grid;gap:16px;}
+            .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
+            input,button{font:inherit;border-radius:8px;border:1px solid var(--line);}
+            input{background:var(--lowest);color:var(--fg);padding:8px 12px;min-width:220px;}
+            button{background:var(--low);color:var(--fg);padding:8px 12px;cursor:pointer;}
+            button.primary{background:var(--lime);color:#213600;border-color:var(--lime);font-weight:600;}
+            .panel{background:var(--low);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+            table{width:100%;border-collapse:collapse;}
+            th,td{padding:10px 14px;border-bottom:1px solid rgba(66,73,54,.5);text-align:left;font-size:14px;}
+            th{font-size:12px;color:var(--muted);background:var(--lowest);}
+            .mono{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);}
+            a{color:var(--sky);text-decoration:none;margin-right:10px;}
           </style>
         </head>
         <body>
-          <div class="card">
-            <h1>Local Stream</h1>
-            <p>Server is running. Use the API endpoints with your share ID and key (if required):</p>
-            <p><code>/api/v1/tree?shareId=ID</code></p>
-            <p><code>/stream/{shareId}/{path}</code></p>
-            <p><code>/download/{shareId}/{path}</code></p>
-            <p><code>/bundle/{shareId}</code></p>
-          </div>
+          <header>
+            <div class="brand">Local Stream <span class="ip" id="host-ip"></span></div>
+            <div class="bar">
+              <input id="share-id" placeholder="shareId (e.g. share_...)" />
+              <input id="api-key" placeholder="key (optional)" />
+              <button class="primary" onclick="loadTree()">Load Tree</button>
+              <button onclick="openBundle()">Bundle</button>
+            </div>
+          </header>
+          <main>
+            <div class="bar">
+              <input id="filter" placeholder="Filter files..." oninput="renderRows()" />
+              <span class="mono" id="status">Ready</span>
+            </div>
+            <div class="panel">
+              <table>
+                <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Actions</th></tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </main>
+          <script>
+            document.getElementById('host-ip').textContent = location.host;
+            let currentItems = [];
+            let currentShare = '';
+            function qKey(){ const k = document.getElementById('api-key').value.trim(); return k ? '&key=' + encodeURIComponent(k) : ''; }
+            function qKeyFirst(){ const k = document.getElementById('api-key').value.trim(); return k ? '?key=' + encodeURIComponent(k) : ''; }
+            async function loadTree(){
+              currentShare = document.getElementById('share-id').value.trim();
+              if(!currentShare) return;
+              document.getElementById('status').textContent = 'Loading...';
+              const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) + qKey());
+              if(!res.ok){ document.getElementById('status').textContent = 'HTTP ' + res.status; return; }
+              const data = await res.json();
+              currentItems = data.items || [];
+              document.getElementById('status').textContent = data.alias + ' (' + currentItems.length + ')';
+              renderRows();
+            }
+            function renderRows(){
+              const f = document.getElementById('filter').value.toLowerCase();
+              const tbody = document.getElementById('rows');
+              tbody.innerHTML = '';
+              for(const it of currentItems){
+                if(f && !it.relativePath.toLowerCase().includes(f)) continue;
+                const tr = document.createElement('tr');
+                const encPath = it.relativePath.split('/').map(encodeURIComponent).join('/');
+                const streamUrl = '/stream/' + encodeURIComponent(currentShare) + '/' + encPath + qKeyFirst();
+                const dlUrl = '/download/' + encodeURIComponent(currentShare) + '/' + encPath + qKeyFirst();
+                tr.innerHTML = '<td>' + it.relativePath + '</td>' +
+                  '<td class="mono">' + (it.isDirectory ? 'DIR' : it.mimeType) + '</td>' +
+                  '<td class="mono">' + it.sizeBytes + '</td>' +
+                  '<td>' + (it.isDirectory ? '' : '<a href="' + streamUrl + '" target="_blank">Stream</a><a href="' + dlUrl + '">Download</a>') + '</td>';
+                tbody.appendChild(tr);
+              }
+            }
+            function openBundle(){
+              const s = document.getElementById('share-id').value.trim();
+              if(!s) return;
+              window.open('/bundle/' + encodeURIComponent(s) + qKeyFirst(), '_blank');
+            }
+          </script>
         </body>
         </html>
     """.trimIndent()

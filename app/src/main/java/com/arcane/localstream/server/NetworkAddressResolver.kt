@@ -6,7 +6,7 @@ import java.net.NetworkInterface
 object NetworkAddressResolver {
 
     /**
-     * Returns non-loopback IPv4 addresses sorted with common LAN/Hotspot prefixes first.
+     * Returns non-loopback, non-link-local IPv4 addresses sorted with LAN/Hotspot prefixes first.
      */
     fun getLocalIpv4Addresses(): List<String> {
         val addresses = mutableListOf<String>()
@@ -17,7 +17,7 @@ object NetworkAddressResolver {
                 val addrs = iface.inetAddresses
                 while (addrs.hasMoreElements()) {
                     val addr = addrs.nextElement()
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
                         val host = addr.hostAddress ?: continue
                         addresses.add(host)
                     }
@@ -32,7 +32,8 @@ object NetworkAddressResolver {
                 ip.startsWith("192.168.") -> 0
                 ip.startsWith("10.") -> 1
                 ip.startsWith("172.") -> 2
-                else -> 3
+                ip.startsWith("192.0.0.") -> 9
+                else -> 5
             }
         }
     }

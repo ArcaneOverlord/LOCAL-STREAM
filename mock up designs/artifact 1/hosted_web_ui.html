@@ -1,0 +1,393 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hosted Web UI — Local Stream</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#CCFF80',
+        'on-primary': '#213600',
+        'primary-container': '#A3E635',
+        'on-primary-container': '#416400',
+        'secondary': '#7BD0FF',
+        'on-secondary': '#00354A',
+        'secondary-container': '#00A6E0',
+        'on-secondary-container': '#00374D',
+        'tertiary': '#FEE7FF',
+        'on-tertiary': '#462153',
+        'tertiary-container': '#F3C1FF',
+        'on-tertiary-container': '#734B80',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#111317',
+        'on-background': '#E2E2E8',
+        'surface': '#111317',
+        'surface-dim': '#111317',
+        'surface-bright': '#37393E',
+        'surface-container-lowest': '#0C0E12',
+        'surface-container-low': '#1A1C20',
+        'surface-container': '#1E2024',
+        'surface-container-high': '#282A2E',
+        'surface-container-highest': '#333539',
+        'on-surface': '#E2E2E8',
+        'surface-variant': '#424936',
+        'on-surface-variant': '#C2CAB0',
+        'outline': '#8C947C',
+        'outline-variant': '#424936',
+        'inverse-surface': '#E2E2E8',
+        'inverse-on-surface': '#2F3035',
+        'inverse-primary': '#446900',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] bg-surface flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Top Hosted Web Header -->
+    <header class="border-b border-outline-variant/60 bg-surface-container-lowest px-gutter-xl py-gutter-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">lan</span>
+            <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Local Stream</h1>
+          </div>
+          <span class="font-mono text-mono-sm text-secondary bg-surface-container-low border border-outline-variant rounded px-gutter-sm py-gutter-xs tabular-nums" data-design-text-token="mono-sm">192.168.1.42:8080</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <div class="relative">
+            <span class="material-symbols-outlined text-title-md text-outline absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+            <input id="file-filter" type="search" placeholder="Filter current folder..." aria-label="Filter current folder" class="w-64 bg-surface-container-low border border-outline-variant rounded pl-9 pr-gutter-md py-gutter-sm font-body text-body-sm text-on-surface placeholder:text-outline focus:border-primary focus:ring-0">
+          </div>
+
+          <button id="bundle-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">description</span>
+            <span id="bundle-label" class="font-label text-label-md" data-design-text-token="label-md">Copy Bundle</span>
+          </button>
+
+          <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-primary/15 border border-primary/30 text-primary">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">lock</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Key Active</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Share Switcher & Breadcrumb Bar -->
+    <div class="border-b border-outline-variant/60 bg-surface-container-low/60 px-gutter-xl py-gutter-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <div role="tablist" aria-label="Shared folders" class="inline-flex items-center gap-gutter-xs bg-surface-container-lowest p-gutter-xs rounded border border-outline-variant">
+            <button type="button" role="tab" aria-selected="true" data-share="movies" class="share-tab px-gutter-md py-gutter-xs rounded-sm bg-primary text-on-primary">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Movies_4K</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-share="builds" class="share-tab px-gutter-md py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Build_Artifacts</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-share="photos" class="share-tab px-gutter-md py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Shared_Photos</span>
+            </button>
+          </div>
+
+          <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-xs font-mono text-mono-sm text-on-surface-variant">
+            <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">/</span>
+            <span id="breadcrumb-share" class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">Movies_4K</span>
+            <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">/</span>
+            <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Sci-Fi</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <span id="share-policy-summary" class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Policy: Private · Read-only · Stream only</span>
+          <button id="upload-btn" type="button" hidden class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Upload file</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Two-Column Desktop Workspace -->
+    <main class="flex-1 px-gutter-xl py-gutter-xl">
+      <div class="max-w-7xl mx-auto grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left: Permission-Aware File Table -->
+        <section aria-label="Directory contents" class="col-span-7 bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden">
+          <div class="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Files (5)</h2>
+            <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">GET /api/v1/tree</span>
+          </div>
+
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-outline-variant bg-surface-container-lowest">
+                <th class="px-gutter-lg py-gutter-sm font-label text-label-sm text-outline" data-design-text-token="label-sm">Name</th>
+                <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-outline" data-design-text-token="label-sm">Size</th>
+                <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-outline" data-design-text-token="label-sm">Modified</th>
+                <th class="px-gutter-lg py-gutter-sm font-label text-label-sm text-outline text-right" data-design-text-token="label-sm">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="file-rows" class="divide-y divide-outline-variant">
+              <tr data-file="dune_part2.mkv" class="file-row bg-surface-container cursor-pointer">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">movie</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">dune_part2.mkv</span>
+                  </div>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">14.2 GB</td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">Dec 18</td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-primary/15 text-primary font-label text-label-sm" data-design-text-token="label-sm">Stream</span>
+                </td>
+              </tr>
+
+              <tr data-file="blade_runner_2049.mkv" class="file-row hover:bg-surface-container/60 cursor-pointer">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-secondary" aria-hidden="true">movie</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">blade_runner_2049.mkv</span>
+                  </div>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11.8 GB</td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">Dec 14</td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Stream</span>
+                </td>
+              </tr>
+
+              <tr data-file="soundtrack_lossless.flac" class="file-row hover:bg-surface-container/60 cursor-pointer">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-secondary" aria-hidden="true">audio_file</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">soundtrack_lossless.flac</span>
+                  </div>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">412 MB</td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">Dec 12</td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Stream</span>
+                </td>
+              </tr>
+
+              <tr data-file="subtitles_en.srt" class="file-row hover:bg-surface-container/60 cursor-pointer">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">subtitles</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">subtitles_en.srt</span>
+                  </div>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">94 KB</td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">Dec 18</td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high text-on-surface font-label text-label-sm" data-design-text-token="label-sm">View</span>
+                </td>
+              </tr>
+
+              <tr data-file="poster_4k.jpg" class="file-row hover:bg-surface-container/60 cursor-pointer">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">image</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">poster_4k.jpg</span>
+                  </div>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">6.4 MB</td>
+                <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">Dec 10</td>
+                <td class="px-gutter-lg py-gutter-md text-right">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Preview</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Right: Inline Stream & Preview Pane -->
+        <aside aria-label="Inline stream player" class="col-span-5 bg-surface-container-low border border-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
+          <header class="flex items-start justify-between gap-gutter-md">
+            <div class="min-w-0">
+              <span class="font-label text-label-sm text-outline block" data-design-text-token="label-sm">Inline player</span>
+              <h2 id="preview-title" class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">dune_part2.mkv</h2>
+              <p id="preview-meta" class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">video/x-matroska · 14.2 GB</p>
+            </div>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-secondary shrink-0" data-design-text-token="mono-sm">STREAM_ONLY</span>
+          </header>
+
+          <!-- Video / Media Surface -->
+          <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-xl min-h-[220px]">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">HTTP 206 · PartialContent</span>
+              <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">64 KB buffer</span>
+            </div>
+
+            <div class="flex items-center justify-center py-gutter-lg">
+              <button id="player-play-btn" type="button" aria-label="Play or pause stream" class="w-16 h-16 rounded-full bg-primary text-on-primary hover:bg-primary-container flex items-center justify-center transition-colors duration-state-change ease-state-change">
+                <span id="player-play-icon" class="material-symbols-outlined text-display-lg" aria-hidden="true">play_arrow</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="w-1/3 h-full bg-primary rounded-full"></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">00:42:18</span>
+                <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">02:46:10</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Endpoint & Policy Details -->
+          <div class="bg-surface-container-lowest border border-outline-variant/60 rounded p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-outline" data-design-text-token="label-sm">Stream route</span>
+              <span id="preview-route" class="font-mono text-mono-sm text-secondary truncate" data-design-text-token="mono-sm">/stream/movies/dune_part2.mkv</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-outline" data-design-text-token="label-sm">Download flag</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Disabled (inline only)</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const shareTabs = document.querySelectorAll('.share-tab');
+      const breadcrumbShare = document.getElementById('breadcrumb-share');
+      const policySummary = document.getElementById('share-policy-summary');
+      const uploadBtn = document.getElementById('upload-btn');
+      const bundleBtn = document.getElementById('bundle-btn');
+      const bundleLabel = document.getElementById('bundle-label');
+      const playBtn = document.getElementById('player-play-btn');
+      const playIcon = document.getElementById('player-play-icon');
+
+      const shareInfo = {
+        movies: { name: 'Movies_4K', policy: 'Policy: Private · Read-only · Stream only', write: false },
+        builds: { name: 'Build_Artifacts', policy: 'Policy: Private · Read/Write · Scoped key', write: true },
+        photos: { name: 'Shared_Photos', policy: 'Policy: Public LAN · Read-only · Download all', write: false }
+      };
+
+      shareTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          const key = tab.getAttribute('data-share');
+          const info = shareInfo[key];
+          if (!info) return;
+
+          shareTabs.forEach(function (t) {
+            const active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.className = active
+              ? 'share-tab px-gutter-md py-gutter-xs rounded-sm bg-primary text-on-primary'
+              : 'share-tab px-gutter-md py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface';
+          });
+
+          breadcrumbShare.textContent = info.name;
+          policySummary.textContent = info.policy;
+          if (info.write) {
+            uploadBtn.removeAttribute('hidden');
+          } else {
+            uploadBtn.setAttribute('hidden', '');
+          }
+        });
+      });
+
+      bundleBtn.addEventListener('click', function () {
+        bundleLabel.textContent = 'Copied Markdown';
+        setTimeout(function () { bundleLabel.textContent = 'Copy Bundle'; }, 1200);
+      });
+
+      let playing = false;
+      playBtn.addEventListener('click', function () {
+        playing = !playing;
+        playIcon.textContent = playing ? 'pause' : 'play_arrow';
+      });
+    })();
+  </script>
+
+
+</body></html>
