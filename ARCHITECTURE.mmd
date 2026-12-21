@@ -1,0 +1,40 @@
+flowchart TB
+  User --> UI[Compose UI]
+  UI <--> VM[LocalStreamViewModel]
+  VM --> Store[LocalStreamStore]
+  Store --> Room[(Room)]
+  Store --> Prefs[(SharedPreferences fallback)]
+  VM --> Service[LocalStreamService]
+  Service --> Server[Ktor CIO LocalStreamServer]
+  Server --> Guard[PathGuard]
+  Server --> Policy[PolicyEngine]
+  Server --> Crypto[KeyCrypto]
+  Policy --> Store
+  Server --> Indexer[SafIndexer]
+  Indexer --> SAF[(Android SAF)]
+  Server --> Source[SafStreamSource]
+  Source --> SAF
+  Server --> Audit[Audit log]
+  Audit --> Store
+  Service --> Locks[WakeLock and Wi-Fi lock]
+  Service --> Notification[Foreground notification]
+  Client[Browser or media player] <-->|LAN HTTP| Server
+
+  subgraph Android device
+    UI
+    VM
+    Store
+    Room
+    Prefs
+    Service
+    Server
+    Guard
+    Policy
+    Crypto
+    Indexer
+    Source
+    SAF
+    Audit
+    Locks
+    Notification
+  end
