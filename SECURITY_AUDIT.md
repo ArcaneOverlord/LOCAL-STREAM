@@ -104,6 +104,16 @@ Remediation:
 - Stream or page bundle output rather than constructing an unbounded string.
 - Return a controlled error when limits are exceeded.
 
+### LS-SEC-11 — Key management UI exposes the master secret continuously
+Severity: MEDIUM (local-device exposure / hardening).
+Confidence: High.
+Evidence: LocalStreamScreens.kt around line 728 renders state.masterKeyPlaintext directly in the Keys tab and provides a copy action. The key is not masked or gated behind an explicit reveal action.
+Impact: Anyone who can view the unlocked device while the Keys screen is open can read the master credential. This is primarily a shoulder-surfing / local-access risk, not a remote authentication bypass.
+Remediation:
+- Mask the master key by default and require an explicit reveal action.
+- Auto-hide after a short interval or when leaving the screen.
+- Keep copy as an explicit action and consider a device-authentication gate for reveal.
+
 ### LS-SEC-10 — Query key redaction is incomplete as a system-wide control
 Severity: MEDIUM
 Confidence: High.
