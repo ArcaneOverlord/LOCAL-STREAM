@@ -1,0 +1,126 @@
+{
+  "allFiles": [
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/server/NetworkAddressResolver.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 1267,
+          "line": 39
+        },
+        "start": {
+          "column": 0,
+          "index": 1267,
+          "line": 39
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/server/LocalStreamServer.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 20501,
+          "line": 503
+        },
+        "start": {
+          "column": 0,
+          "index": 20501,
+          "line": 503
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/service/LocalStreamService.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 7023,
+          "line": 200
+        },
+        "start": {
+          "column": 0,
+          "index": 7023,
+          "line": 200
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/theme/PrecisionObsidianTheme.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 3920,
+          "line": 121
+        },
+        "start": {
+          "column": 0,
+          "index": 3920,
+          "line": 121
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/qr/QrMatrixEncoder.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 1052,
+          "line": 28
+        },
+        "start": {
+          "column": 0,
+          "index": 1052,
+          "line": 28
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/LocalStreamViewModel.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 8289,
+          "line": 237
+        },
+        "start": {
+          "column": 0,
+          "index": 8289,
+          "line": 237
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/LocalStreamScreens.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 43609,
+          "line": 971
+        },
+        "start": {
+          "column": 0,
+          "index": 43609,
+          "line": 971
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/MainActivity.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 2066,
+          "line": 60
+        },
+        "start": {
+          "column": 0,
+          "index": 2066,
+          "line": 60
+        }
+      }
+    }
+  ],
+  "projectPath": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM ",
+  "selectedFile": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/LocalStreamScreens.kt"
+}

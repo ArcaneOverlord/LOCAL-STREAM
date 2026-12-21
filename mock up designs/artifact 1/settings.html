@@ -1,0 +1,299 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — Local Stream</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#CCFF80',
+        'on-primary': '#213600',
+        'primary-container': '#A3E635',
+        'on-primary-container': '#416400',
+        'secondary': '#7BD0FF',
+        'on-secondary': '#00354A',
+        'secondary-container': '#00A6E0',
+        'on-secondary-container': '#00374D',
+        'tertiary': '#FEE7FF',
+        'on-tertiary': '#462153',
+        'tertiary-container': '#F3C1FF',
+        'on-tertiary-container': '#734B80',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#111317',
+        'on-background': '#E2E2E8',
+        'surface': '#111317',
+        'surface-dim': '#111317',
+        'surface-bright': '#37393E',
+        'surface-container-lowest': '#0C0E12',
+        'surface-container-low': '#1A1C20',
+        'surface-container': '#1E2024',
+        'surface-container-high': '#282A2E',
+        'surface-container-highest': '#333539',
+        'on-surface': '#E2E2E8',
+        'surface-variant': '#424936',
+        'on-surface-variant': '#C2CAB0',
+        'outline': '#8C947C',
+        'outline-variant': '#424936',
+        'inverse-surface': '#E2E2E8',
+        'inverse-on-surface': '#2F3035',
+        'inverse-primary': '#446900',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top App Bar (Shell Parity) -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between border-b border-outline-variant/60">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">lan</span>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Local Stream</h1>
+      </div>
+      <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant">
+        <span class="material-symbols-outlined text-body-sm text-secondary" aria-hidden="true">lock</span>
+        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Key · HTTP</span>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+      <section>
+        <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Settings</h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Ktor server, TLS certificates &amp; Android runtime</p>
+      </section>
+
+      <!-- Network & Port -->
+      <section aria-label="Network and port" class="flex flex-col gap-gutter-sm">
+        <h3 class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Network &amp; server</h3>
+        <div class="bg-surface-container-low border border-outline-variant rounded-lg divide-y divide-outline-variant">
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Listen port</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Default non-privileged port</p>
+            </div>
+            <span class="font-mono text-mono-md text-secondary bg-surface-container-lowest border border-outline-variant rounded px-gutter-md py-gutter-xs tabular-nums" data-design-text-token="mono-md">8080</span>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Bind interface</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Wi-Fi LAN · wlan0</p>
+            </div>
+            <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">192.168.1.42</span>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Max concurrent streams</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Protects battery &amp; I/O</p>
+            </div>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">8</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- HTTPS / TLS -->
+      <section aria-label="HTTPS and TLS" class="flex flex-col gap-gutter-sm">
+        <h3 class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Security &amp; TLS</h3>
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div>
+              <h4 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">HTTPS (PKCS#12)</h4>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Self-signed cert on LAN IP</p>
+            </div>
+            <button id="tls-toggle" type="button" role="switch" aria-checked="false" aria-label="Toggle HTTPS TLS" class="w-12 h-7 rounded-full bg-surface-container-high border border-outline-variant p-gutter-xs flex items-center transition-colors duration-state-change ease-state-change">
+              <span id="tls-knob" class="w-4 h-4 rounded-full bg-on-surface-variant transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant/60 rounded p-gutter-md" data-design-text-token="body-sm">
+            Browsers display a self-signed certificate prompt on raw 192.168.x.x addresses.
+          </p>
+        </article>
+      </section>
+
+      <!-- Android Runtime -->
+      <section aria-label="Android runtime" class="flex flex-col gap-gutter-sm">
+        <h3 class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Android runtime</h3>
+        <div class="bg-surface-container-low border border-outline-variant rounded-lg divide-y divide-outline-variant">
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Foreground service</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Persistent notification with Stop</p>
+            </div>
+            <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Active</span>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">WakeLock &amp; WifiLock</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Prevents sleep mid-stream</p>
+            </div>
+            <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">High-perf</span>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Auto-stop timer</p>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Shuts down when idle</p>
+            </div>
+            <select aria-label="Auto-stop timer" class="bg-surface-container-lowest border border-outline-variant rounded px-gutter-sm py-gutter-xs font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-0">
+              <option value="15m">15m</option>
+              <option value="1h" selected>1h</option>
+              <option value="4h">4h</option>
+              <option value="never">Never</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Destructive Action Isolated at Bottom -->
+      <section aria-label="Reset permissions" class="pt-gutter-xs">
+        <button type="button" class="w-full py-gutter-md px-gutter-lg rounded-lg bg-error-container/40 border border-error/40 text-error hover:bg-error-container hover:text-on-error-container transition-colors duration-state-change ease-state-change flex items-center justify-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder_off</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Revoke all SAF grants</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- Bottom 5-Tab Navigation (Shell Parity) -->
+    <nav aria-label="Primary navigation" class="bg-surface-container-lowest border-t border-outline-variant px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 gap-gutter-xs">
+        <li>
+          <a href="#server" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dns</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Server</span>
+          </a>
+        </li>
+        <li>
+          <a href="#shares" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_shared</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Shares</span>
+          </a>
+        </li>
+        <li>
+          <a href="#keys" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">key</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Keys</span>
+          </a>
+        </li>
+        <li>
+          <a href="#logs" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">receipt_long</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Logs</span>
+          </a>
+        </li>
+        <li>
+          <a href="#settings" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-primary">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tune</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const tlsBtn = document.getElementById('tls-toggle');
+      const tlsKnob = document.getElementById('tls-knob');
+      let enabled = false;
+      tlsBtn.addEventListener('click', function () {
+        enabled = !enabled;
+        tlsBtn.setAttribute('aria-checked', String(enabled));
+        if (enabled) {
+          tlsBtn.className = 'w-12 h-7 rounded-full bg-primary p-gutter-xs flex items-center justify-end transition-colors duration-state-change ease-state-change';
+          tlsKnob.className = 'w-4 h-4 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change';
+        } else {
+          tlsBtn.className = 'w-12 h-7 rounded-full bg-surface-container-high border border-outline-variant p-gutter-xs flex items-center transition-colors duration-state-change ease-state-change';
+          tlsKnob.className = 'w-4 h-4 rounded-full bg-on-surface-variant transition-transform duration-state-change ease-state-change';
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

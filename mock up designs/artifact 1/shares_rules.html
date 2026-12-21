@@ -1,0 +1,344 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shares &amp; Rules — Local Stream</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#CCFF80',
+        'on-primary': '#213600',
+        'primary-container': '#A3E635',
+        'on-primary-container': '#416400',
+        'secondary': '#7BD0FF',
+        'on-secondary': '#00354A',
+        'secondary-container': '#00A6E0',
+        'on-secondary-container': '#00374D',
+        'tertiary': '#FEE7FF',
+        'on-tertiary': '#462153',
+        'tertiary-container': '#F3C1FF',
+        'on-tertiary-container': '#734B80',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#111317',
+        'on-background': '#E2E2E8',
+        'surface': '#111317',
+        'surface-dim': '#111317',
+        'surface-bright': '#37393E',
+        'surface-container-lowest': '#0C0E12',
+        'surface-container-low': '#1A1C20',
+        'surface-container': '#1E2024',
+        'surface-container-high': '#282A2E',
+        'surface-container-highest': '#333539',
+        'on-surface': '#E2E2E8',
+        'surface-variant': '#424936',
+        'on-surface-variant': '#C2CAB0',
+        'outline': '#8C947C',
+        'outline-variant': '#424936',
+        'inverse-surface': '#E2E2E8',
+        'inverse-on-surface': '#2F3035',
+        'inverse-primary': '#446900',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top App Bar (Shell Parity) -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center justify-between border-b border-outline-variant/60">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">lan</span>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Local Stream</h1>
+      </div>
+      <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant">
+        <span class="material-symbols-outlined text-body-sm text-secondary" aria-hidden="true">lock</span>
+        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Key · HTTP</span>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Page Title & Add SAF Folder Action -->
+      <section class="flex items-center justify-between gap-gutter-md">
+        <div>
+          <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Shares &amp; Rules</h2>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SAF folders · Exact file &gt; parent &gt; root</p>
+        </div>
+
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">create_new_folder</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Add folder</span>
+        </button>
+      </section>
+
+      <!-- Selected Share Permission Matrix Editor -->
+      <section aria-label="Permission matrix editor">
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant/60 pb-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-lg text-secondary shrink-0" aria-hidden="true">movie</span>
+              <div class="min-w-0">
+                <h3 id="editor-share-name" class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Movies_4K</h3>
+                <p id="editor-share-path" class="font-mono text-mono-sm text-outline truncate" data-design-text-token="mono-sm">/tree/primary:Movies_4K</p>
+              </div>
+            </div>
+            <!-- COMPONENT: badge-status -->
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-primary/15 text-primary border border-primary/30 shrink-0">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">SAF Read</span>
+            </span>
+          </header>
+
+          <!-- Visibility Dimension -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Visibility</span>
+            <div class="grid grid-cols-3 gap-gutter-xs bg-surface-container-lowest p-gutter-xs rounded border border-outline-variant">
+              <button type="button" data-group="visibility" data-val="PUBLIC" class="matrix-btn py-gutter-xs rounded-sm font-mono text-mono-sm text-on-surface-variant hover:text-on-surface">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">PUBLIC</span>
+              </button>
+              <button type="button" data-group="visibility" data-val="PRIVATE" class="matrix-btn py-gutter-xs rounded-sm bg-primary text-on-primary font-mono text-mono-sm">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">PRIVATE</span>
+              </button>
+              <button type="button" data-group="visibility" data-val="HIDDEN" class="matrix-btn py-gutter-xs rounded-sm font-mono text-mono-sm text-on-surface-variant hover:text-on-surface">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">HIDDEN</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Access Flags -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Access &amp; write gates</span>
+            <div class="grid grid-cols-3 gap-gutter-xs">
+              <button type="button" data-toggle="read" aria-pressed="true" class="flag-btn py-gutter-sm px-gutter-sm rounded bg-primary/15 border border-primary/40 text-primary flex items-center justify-center gap-gutter-xs">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">READ</span>
+              </button>
+              <button type="button" data-toggle="write" aria-pressed="false" class="flag-btn py-gutter-sm px-gutter-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant flex items-center justify-center gap-gutter-xs">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">WRITE</span>
+              </button>
+              <button type="button" data-toggle="delete" aria-pressed="false" class="flag-btn py-gutter-sm px-gutter-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant flex items-center justify-center gap-gutter-xs">
+                <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">DELETE</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Download Policy & Key Policy -->
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Download</span>
+              <select aria-label="Download policy" class="bg-surface-container-lowest border border-outline-variant rounded px-gutter-sm py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-0">
+                <option value="STREAM_ONLY" selected>STREAM_ONLY</option>
+                <option value="ALL">ALL</option>
+                <option value="SELECTED">SELECTED</option>
+                <option value="NONE">NONE</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Auth policy</span>
+              <select aria-label="Auth policy" class="bg-surface-container-lowest border border-outline-variant rounded px-gutter-sm py-gutter-sm font-mono text-mono-sm text-on-surface focus:border-primary focus:ring-0">
+                <option value="MASTER_KEY" selected>MASTER_KEY</option>
+                <option value="SCOPED_KEY">SCOPED_KEY</option>
+                <option value="NO_KEY">NO_KEY</option>
+              </select>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Mounted SAF Shares & Subfolder Overrides -->
+      <section aria-label="Mounted shares" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Mounted folders</h3>
+          <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">3 roots · 2 overrides</span>
+        </div>
+
+        <!-- COMPONENT: list-two-line -->
+        <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="divide-y divide-outline-variant bg-surface-container-low border border-outline-variant rounded-lg">
+          <li>
+            <button type="button" data-share="Movies_4K" class="share-select-btn w-full text-left px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md bg-surface-container">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-lg text-secondary shrink-0" aria-hidden="true">movie</span>
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Movies_4K</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Private · Stream only · Master key</span>
+                </div>
+              </div>
+              <span class="font-mono text-mono-sm text-primary shrink-0" data-design-text-token="mono-sm">Editing</span>
+            </button>
+          </li>
+
+          <li>
+            <button type="button" data-share="Build_Artifacts" class="share-select-btn w-full text-left px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-lg text-primary shrink-0" aria-hidden="true">folder_zip</span>
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Build_Artifacts</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Private · Read/Write · Scoped key</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-on-surface-variant text-title-md shrink-0" aria-hidden="true">chevron_right</span>
+            </button>
+          </li>
+
+          <li>
+            <button type="button" data-share="Shared_Photos" class="share-select-btn w-full text-left px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant shrink-0" aria-hidden="true">photo_library</span>
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Shared_Photos</span>
+                  <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Public LAN · Download all · No key</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-on-surface-variant text-title-md shrink-0" aria-hidden="true">chevron_right</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- Bottom 5-Tab Navigation (Shell Parity) -->
+    <nav aria-label="Primary navigation" class="bg-surface-container-lowest border-t border-outline-variant px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 gap-gutter-xs">
+        <li>
+          <a href="#server" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dns</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Server</span>
+          </a>
+        </li>
+        <li>
+          <a href="#shares" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-primary">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">folder_shared</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Shares</span>
+          </a>
+        </li>
+        <li>
+          <a href="#keys" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">key</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Keys</span>
+          </a>
+        </li>
+        <li>
+          <a href="#logs" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">receipt_long</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Logs</span>
+          </a>
+        </li>
+        <li>
+          <a href="#settings" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const matrixBtns = document.querySelectorAll('.matrix-btn');
+      matrixBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          matrixBtns.forEach(function (b) {
+            b.className = 'matrix-btn py-gutter-xs rounded-sm font-mono text-mono-sm text-on-surface-variant hover:text-on-surface';
+          });
+          btn.className = 'matrix-btn py-gutter-xs rounded-sm bg-primary text-on-primary font-mono text-mono-sm';
+        });
+      });
+
+      const flagBtns = document.querySelectorAll('.flag-btn');
+      flagBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const pressed = btn.getAttribute('aria-pressed') === 'true';
+          btn.setAttribute('aria-pressed', String(!pressed));
+          btn.className = !pressed
+            ? 'flag-btn py-gutter-sm px-gutter-sm rounded bg-primary/15 border border-primary/40 text-primary flex items-center justify-center gap-gutter-xs'
+            : 'flag-btn py-gutter-sm px-gutter-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant flex items-center justify-center gap-gutter-xs';
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,971 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.arcane.localstream.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.arcane.localstream.data.AccessRuleEntity
+import com.arcane.localstream.data.AuditLogEntity
+import com.arcane.localstream.data.DownloadPolicy
+import com.arcane.localstream.data.KeyPolicy
+import com.arcane.localstream.data.ShareEntity
+import com.arcane.localstream.data.Visibility
+import com.arcane.localstream.service.ServerStatus
+import com.arcane.localstream.ui.qr.QrMatrixEncoder
+import com.arcane.localstream.ui.theme.ObsidianTokens
+import java.util.UUID
+
+@Composable
+private fun HairlineDivider(
+    modifier: Modifier = Modifier,
+    color: Color = ObsidianTokens.OutlineVariant.copy(alpha = 0.6f)
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(color)
+    )
+}
+
+@Composable
+fun LocalStreamApp(
+    viewModel: LocalStreamViewModel,
+    onRequestAddFolder: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    val rules by viewModel.selectedShareRules.collectAsState()
+    val clipboard = LocalClipboardManager.current
+
+    val running = state.serverStatus as? ServerStatus.Running
+    val primaryUrl = running?.addresses?.firstOrNull()?.let { "http://$it:${running.port}" }
+        ?: "http://0.0.0.0:${state.port}"
+
+    Scaffold(
+        containerColor = ObsidianTokens.Surface,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ObsidianTokens.Surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = ObsidianTokens.Primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Local Stream",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = ObsidianTokens.OnSurface
+                        )
+                    }
+                    Surface(
+                        color = ObsidianTokens.SurfaceContainerLow,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = ObsidianTokens.Secondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "SAF · HTTP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianTokens.OnSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                HairlineDivider()
+            }
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = ObsidianTokens.SurfaceContainerLowest,
+                tonalElevation = 0.dp
+            ) {
+                AppTab.values().forEach { tab ->
+                    val icon: ImageVector = when (tab) {
+                        AppTab.SERVER -> Icons.Default.Home
+                        AppTab.SHARES -> Icons.Default.Menu
+                        AppTab.KEYS -> Icons.Default.Lock
+                        AppTab.LOGS -> Icons.Default.List
+                        AppTab.SETTINGS -> Icons.Default.Settings
+                    }
+                    NavigationBarItem(
+                        selected = state.activeTab == tab,
+                        onClick = { viewModel.selectTab(tab) },
+                        icon = { Icon(icon, contentDescription = tab.label) },
+                        label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = ObsidianTokens.Primary,
+                            selectedTextColor = ObsidianTokens.Primary,
+                            unselectedIconColor = ObsidianTokens.OnSurfaceVariant,
+                            unselectedTextColor = ObsidianTokens.OnSurfaceVariant,
+                            indicatorColor = ObsidianTokens.SurfaceContainerHigh
+                        )
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            when (state.activeTab) {
+                AppTab.SERVER -> ServerDashboardTab(
+                    state = state,
+                    primaryUrl = primaryUrl,
+                    onToggleServer = viewModel::toggleServer,
+                    onCopyUrl = { clipboard.setText(AnnotatedString(primaryUrl)) },
+                    onShowQr = { viewModel.setShowQrSheet(true) },
+                    onAddFolder = onRequestAddFolder,
+                    onOpenShares = { viewModel.selectTab(AppTab.SHARES) }
+                )
+                AppTab.SHARES -> SharesRulesTab(
+                    shares = state.shares,
+                    rules = rules,
+                    onAddFolder = onRequestAddFolder,
+                    onSelectShare = viewModel::loadRulesForShare,
+                    onToggleShare = viewModel::toggleShareEnabled,
+                    onSaveRule = viewModel::saveRule
+                )
+                AppTab.KEYS -> KeysManagerTab(
+                    state = state,
+                    onCopy = { clipboard.setText(AnnotatedString(it)) },
+                    onCreateScopedKey = viewModel::createScopedKey,
+                    onDismissGenerated = viewModel::clearLastGeneratedKey,
+                    onRevoke = viewModel::revokeKey
+                )
+                AppTab.LOGS -> LogsTab(
+                    logs = state.logs,
+                    filter = state.logFilter,
+                    onFilterChange = viewModel::setLogFilter
+                )
+                AppTab.SETTINGS -> SettingsTab(
+                    port = state.port,
+                    autoStopLabel = state.autoStopLabel,
+                    onPortChange = viewModel::setPort,
+                    onAutoStopChange = viewModel::setAutoStopLabel
+                )
+            }
+        }
+    }
+
+    if (state.showQrSheet) {
+        val qrPayload = state.masterKeyPlaintext?.let { "$primaryUrl/?key=$it" } ?: primaryUrl
+        QrShareSheetDialog(
+            payload = qrPayload,
+            onCopy = { clipboard.setText(AnnotatedString(qrPayload)) },
+            onDismiss = { viewModel.setShowQrSheet(false) }
+        )
+    }
+}
+
+@Composable
+private fun ServerDashboardTab(
+    state: DashboardUiState,
+    primaryUrl: String,
+    onToggleServer: () -> Unit,
+    onCopyUrl: () -> Unit,
+    onShowQr: () -> Unit,
+    onAddFolder: () -> Unit,
+    onOpenShares: () -> Unit
+) {
+    val isRunning = state.serverStatus is ServerStatus.Running
+    val isError = state.serverStatus is ServerStatus.Error
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Surface(
+                color = ObsidianTokens.SurfaceContainerLow,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val badgeColor = when {
+                                    isError -> ObsidianTokens.Error
+                                    isRunning -> ObsidianTokens.Primary
+                                    else -> ObsidianTokens.OnSurfaceVariant
+                                }
+                                Surface(
+                                    color = badgeColor.copy(alpha = 0.14f),
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(badgeColor)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = when (state.serverStatus) {
+                                                is ServerStatus.Running -> "Running"
+                                                is ServerStatus.Starting -> "Starting"
+                                                is ServerStatus.Error -> "Error"
+                                                ServerStatus.Stopped -> "Stopped"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = badgeColor
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "LAN · 0.0.0.0",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianTokens.OnSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = when (val s = state.serverStatus) {
+                                    is ServerStatus.Running -> "Server online"
+                                    is ServerStatus.Error -> s.message
+                                    else -> "Server offline"
+                                },
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = ObsidianTokens.OnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Spacer(Modifier.width(12.dp))
+
+                        Surface(
+                            onClick = onToggleServer,
+                            color = if (isRunning) ObsidianTokens.Primary else ObsidianTokens.SurfaceContainerHigh,
+                            contentColor = if (isRunning) ObsidianTokens.OnPrimary else ObsidianTokens.OnSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            border = if (isRunning) null else BorderStroke(1.dp, ObsidianTokens.OutlineVariant),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = if (isRunning) "Stop Server" else "Start Server",
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        color = ObsidianTokens.SurfaceContainerLowest,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "LAN endpoint",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ObsidianTokens.Outline
+                                )
+                                Text(
+                                    text = primaryUrl,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isRunning) ObsidianTokens.Secondary else ObsidianTokens.Outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                IconButton(onClick = onCopyUrl) {
+                                    Text(
+                                        text = "CPY",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ObsidianTokens.OnSurface
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onShowQr,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Default.Info, contentDescription = null, tint = ObsidianTokens.Secondary)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("QR", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+
+                    HairlineDivider(color = ObsidianTokens.OutlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Scoped Storage (SAF) · Private by default",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianTokens.OnSurfaceVariant
+                        )
+                        Text(
+                            text = state.autoStopLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianTokens.OnSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TelemetryCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Audit events",
+                    value = "${state.logs.size}",
+                    subtitle = "${state.logs.count { it.statusCode >= 400 }} blocked",
+                    accent = ObsidianTokens.Secondary
+                )
+                TelemetryCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Active keys",
+                    value = "${state.keys.size}",
+                    subtitle = "${state.shares.count { it.isEnabled }} shares live",
+                    accent = ObsidianTokens.Primary
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Active shares", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                    Surface(color = ObsidianTokens.SurfaceContainerHigh, shape = CircleShape) {
+                        Text(
+                            text = "${state.shares.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianTokens.OnSurface,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                TextButton(onClick = onAddFolder) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = ObsidianTokens.Primary)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add folder", color = ObsidianTokens.Primary)
+                }
+            }
+        }
+
+        if (state.shares.isEmpty()) {
+            item {
+                Surface(
+                    color = ObsidianTokens.SurfaceContainerLow,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No SAF folders added yet", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                        Text(
+                            "Grant a persistable folder via Android's directory picker to expose it over LAN.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianTokens.OnSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            items(state.shares, key = { it.id }) { share ->
+                Surface(
+                    color = ObsidianTokens.SurfaceContainerLow,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenShares() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(share.alias, style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                            Text(
+                                text = "${share.defaultVisibility.name} · ${if (share.hasPersistableWrite) "RW-capable" else "Read-only"} · ${share.defaultDownloadPolicy.name}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ObsidianTokens.OnSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = ObsidianTokens.OnSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelemetryCard(
+    modifier: Modifier,
+    title: String,
+    value: String,
+    subtitle: String,
+    accent: Color
+) {
+    Surface(
+        modifier = modifier,
+        color = ObsidianTokens.SurfaceContainerLow,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = ObsidianTokens.OnSurfaceVariant)
+            Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineMedium, color = accent)
+            Text(subtitle, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = ObsidianTokens.Outline)
+        }
+    }
+}
+
+@Composable
+private fun SharesRulesTab(
+    shares: List<ShareEntity>,
+    rules: List<AccessRuleEntity>,
+    onAddFolder: () -> Unit,
+    onSelectShare: (String) -> Unit,
+    onToggleShare: (ShareEntity) -> Unit,
+    onSaveRule: (AccessRuleEntity) -> Unit
+) {
+    var activeShare by remember { mutableStateOf<ShareEntity?>(null) }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Shares & Rules", style = MaterialTheme.typography.headlineMedium, color = ObsidianTokens.OnSurface)
+                Button(
+                    onClick = onAddFolder,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ObsidianTokens.Primary,
+                        contentColor = ObsidianTokens.OnPrimary
+                    )
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add folder")
+                }
+            }
+        }
+
+        items(shares, key = { it.id }) { share ->
+            Surface(
+                color = ObsidianTokens.SurfaceContainerLow,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(share.alias, style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                            Text(
+                                text = share.treeUri,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianTokens.Outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Switch(checked = share.isEnabled, onCheckedChange = { onToggleShare(share) })
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onSelectShare(share.id)
+                            activeShare = share
+                        }
+                    ) {
+                        Text("Edit root rule")
+                    }
+                }
+            }
+        }
+    }
+
+    activeShare?.let { share ->
+        val existingRoot = rules.firstOrNull { it.relativePath == "" } ?: AccessRuleEntity(
+            id = "rule_${UUID.randomUUID().toString().take(8)}",
+            shareId = share.id,
+            relativePath = "",
+            visibility = share.defaultVisibility,
+            allowRead = true,
+            allowWrite = false,
+            allowDelete = false,
+            downloadPolicy = share.defaultDownloadPolicy,
+            keyPolicy = share.defaultKeyPolicy
+        )
+        var visibility by remember(existingRoot.id) { mutableStateOf(existingRoot.visibility) }
+        var downloadPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.downloadPolicy) }
+        var keyPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.keyPolicy) }
+        var allowWrite by remember(existingRoot.id) { mutableStateOf(existingRoot.allowWrite) }
+
+        AlertDialog(
+            onDismissRequest = { activeShare = null },
+            containerColor = ObsidianTokens.SurfaceContainerHigh,
+            title = { Text("Rule · ${share.alias}", color = ObsidianTokens.OnSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Visibility: ${visibility.name}", color = ObsidianTokens.OnSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Visibility.values().forEach { v ->
+                            FilterChip(selected = visibility == v, onClick = { visibility = v }, label = { Text(v.name) })
+                        }
+                    }
+                    Text("Download: ${downloadPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(DownloadPolicy.STREAM_ONLY, DownloadPolicy.ALL, DownloadPolicy.NONE).forEach { dp ->
+                            FilterChip(selected = downloadPolicy == dp, onClick = { downloadPolicy = dp }, label = { Text(dp.name) })
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Allow write (requires SAF grant)", color = ObsidianTokens.OnSurface)
+                        Switch(checked = allowWrite, onCheckedChange = { allowWrite = it })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSaveRule(
+                        existingRoot.copy(
+                            visibility = visibility,
+                            downloadPolicy = downloadPolicy,
+                            keyPolicy = keyPolicy,
+                            allowWrite = allowWrite && share.hasPersistableWrite
+                        )
+                    )
+                    activeShare = null
+                }) {
+                    Text("Save", color = ObsidianTokens.Primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeShare = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun KeysManagerTab(
+    state: DashboardUiState,
+    onCopy: (String) -> Unit,
+    onCreateScopedKey: (String, String?, Long?) -> Unit,
+    onDismissGenerated: () -> Unit,
+    onRevoke: (String) -> Unit
+) {
+    var labelInput by remember { mutableStateOf("") }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Keys", style = MaterialTheme.typography.headlineMedium, color = ObsidianTokens.OnSurface)
+        }
+        item {
+            Surface(
+                color = ObsidianTokens.SurfaceContainerLow,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Master key (Keystore-backed)", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                    Text(
+                        text = state.masterKeyPlaintext ?: "Unavailable",
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianTokens.Secondary
+                    )
+                    state.masterKeyPlaintext?.let { mk ->
+                        OutlinedButton(onClick = { onCopy(mk) }) {
+                            Text("Copy master key")
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = labelInput,
+                    onValueChange = { labelInput = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("New key label") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        onCreateScopedKey(labelInput, null, 24L)
+                        labelInput = ""
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ObsidianTokens.Primary,
+                        contentColor = ObsidianTokens.OnPrimary
+                    )
+                ) {
+                    Text("Create")
+                }
+            }
+        }
+        state.lastGeneratedKeyPlaintext?.let { secret ->
+            item {
+                Surface(
+                    color = ObsidianTokens.SurfaceContainerHigh,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ObsidianTokens.Primary)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Copy once — shown only now:", style = MaterialTheme.typography.labelMedium, color = ObsidianTokens.Primary)
+                        Text(secret, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = ObsidianTokens.OnSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { onCopy(secret) }) { Text("Copy") }
+                            TextButton(onClick = onDismissGenerated) { Text("Dismiss") }
+                        }
+                    }
+                }
+            }
+        }
+        items(state.keys, key = { it.id }) { key ->
+            Surface(
+                color = ObsidianTokens.SurfaceContainerLow,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(key.label, style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                        Text(
+                            text = "Scope: ${key.scopeShareId ?: "Global"} · Uses: ${key.usesCount}",
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianTokens.OnSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onRevoke(key.id) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Revoke key", tint = ObsidianTokens.Error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogsTab(
+    logs: List<AuditLogEntity>,
+    filter: String,
+    onFilterChange: (String) -> Unit
+) {
+    val filtered = remember(logs, filter) {
+        when (filter) {
+            "DENIED" -> logs.filter { it.statusCode >= 400 }
+            "OK" -> logs.filter { it.statusCode in 200..299 }
+            else -> logs
+        }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("ALL", "OK", "DENIED").forEach { tag ->
+                    FilterChip(
+                        selected = filter == tag,
+                        onClick = { onFilterChange(tag) },
+                        label = { Text(tag) }
+                    )
+                }
+            }
+        }
+        items(filtered, key = { it.id }) { entry ->
+            val isDenied = entry.statusCode >= 400
+            Surface(
+                color = ObsidianTokens.SurfaceContainerLow,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, if (isDenied) ObsidianTokens.Error.copy(alpha = 0.5f) else ObsidianTokens.OutlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            text = "${entry.method} ${entry.statusCode} · ${entry.outcome}",
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isDenied) ObsidianTokens.Error else ObsidianTokens.Primary
+                        )
+                        Text(
+                            text = "${entry.bytesSent} B",
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianTokens.OnSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = entry.path,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ObsidianTokens.OnSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTab(
+    port: Int,
+    autoStopLabel: String,
+    onPortChange: (Int) -> Unit,
+    onAutoStopChange: (String) -> Unit
+) {
+    var portText by remember(port) { mutableStateOf(port.toString()) }
+
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, color = ObsidianTokens.OnSurface)
+        OutlinedTextField(
+            value = portText,
+            onValueChange = { raw ->
+                portText = raw.filter { it.isDigit() }
+                portText.toIntOrNull()?.let(onPortChange)
+            },
+            label = { Text("Server port (1024–65535)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text("Auto-stop timer", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Auto-stop 15m", "Auto-stop 1h", "Auto-stop 4h", "Never").forEach { label ->
+                FilterChip(
+                    selected = autoStopLabel == label,
+                    onClick = { onAutoStopChange(label) },
+                    label = { Text(label) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrShareSheetDialog(
+    payload: String,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val qrBitmap = remember(payload) { QrMatrixEncoder.encode(payload) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianTokens.SurfaceContainerHigh,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Scan to connect", color = ObsidianTokens.OnSurface)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = ObsidianTokens.OnSurface)
+                }
+            }
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                qrBitmap?.let { bmp ->
+                    Surface(
+                        color = ObsidianTokens.OnSurface,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.padding(4.dp)
+                    ) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = "QR code for $payload",
+                            modifier = Modifier
+                                .size(196.dp)
+                                .padding(10.dp)
+                        )
+                    }
+                }
+                Surface(
+                    color = ObsidianTokens.SurfaceContainerLowest,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = payload,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ObsidianTokens.Secondary,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCopy) {
+                Text("Copy URL", color = ObsidianTokens.Primary)
+            }
+        }
+    )
+}
