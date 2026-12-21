@@ -4,12 +4,12 @@ Audit baseline: main at 229aaf2e4af75eae465c7cc2badb9be733cfd2e0, reviewed 22 De
 Scope: static inspection of Kotlin, manifest, persistence, UI-hosted HTML and build configuration. No live exploit, device test, SAST, dependency CVE scan or penetration test was run.
 
 ## Executive summary
-The design has good foundations: SAF is the file authority, share defaults are private/read-only/key-protected, scoped tokens are random and salted-hashed, master key material is protected with Android Keystore, and stream reads use bounded buffers. However, several server/UI paths undermine those protections. Do not treat the current build as security-reviewed for public release until Critical and High findings are fixed and regression-tested.
+The design has good foundations: SAF is the file authority, share defaults are private/read-only/key-protected, scoped tokens are random and salted-hashed, master key material is protected with Android Keystore, and stream reads use bounded buffers. However, several server/UI paths undermine those protections. Do not treat the current build as security-reviewed for public release until High findings are fixed and regression-tested.
 
 ## Findings
 
 ### LS-SEC-01 — Stored cross-site scripting in hosted file browser
-Severity: CRITICAL
+Severity: HIGH
 Confidence: High (direct unsafe sink in source).
 Evidence: app/src/main/java/com/arcane/localstream/server/LocalStreamServer.kt, buildHostedWebUiHtml(), around line 769. renderRows() assigns row HTML with tr.innerHTML and interpolates it.relativePath, it.mimeType and it.sizeBytes. The data originates from SAF document names/metadata.
 Impact: A crafted filename or MIME value can inject markup/script into the origin hosting the server. A person opening the hosted UI for a share can execute attacker-controlled script in that origin. If a key is entered into the UI, script can read page state and issue same-origin authenticated requests.
