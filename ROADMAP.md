@@ -4,17 +4,27 @@ Audit baseline: default branch main at commit 229aaf2e4af75eae465c7cc2badb9be733
 This checklist is based on source inspection, not a successful device test or penetration test.
 
 ## Status key
-- [x] Implemented in the inspected source. Runtime/device behavior still requires normal release validation.
-- [~] Partially implemented, wired incorrectly, or has a material defect.
-- [ ] Not found in the inspected source.
-- [?] Cannot be verified from repository source alone.
+
+These markers describe implementation state, not a claim that a feature is safe or release-ready.
+
+- [x] **Implemented:** relevant code/configuration is present in the inspected source. This alone does not mean it passed tests.
+- [~] **Partial / defective:** some implementation exists, but it is incomplete, incorrectly wired, or has a known defect.
+- [ ] **Not implemented:** no implementation was found in the inspected repository.
+- [?] **Unverified:** source inspection cannot establish the behavior; device, environment, or external validation is required.
+- [✓] **Verified:** acceptance criteria passed in automated CI or a recorded manual/device test on the identified commit. Do not use this marker without evidence.
+
+For every item, keep implementation status separate from verification status. A source-level [x] must not be promoted to [✓] merely because code was committed.
 
 ## Phase 0 — Foundation
+
 - [x] Android app module, Kotlin, Compose and Material 3.
 - [x] Android Gradle Plugin 9.3.1 / Kotlin 2.3.21 configuration, compile/target SDK 36, min SDK 26.
+- [x] Gradle wrapper pinned to Gradle 9.6.1.
 - [x] App package separation for UI, service, server, SAF, security and persistence.
 - [x] Manifest declares network, Wi-Fi, wake-lock, foreground-service, data-sync and notification permissions.
-- [~] Build/lint validation: no CI workflow or checked-in test source set was found in the repository tree; this audit did not execute Gradle.
+- [~] CI validation: Android debug build, unit-test task and debug lint workflow added; awaiting a successful run on this branch.
+- [?] AndroidIDE / Code On The Go build and install validation has not been performed in this audit.
+- [ ] Phase 0 does not include full feature/security test coverage; that remains tracked under Phase 1–3 and B7.
 
 ## Phase 1 — SAF folder access and indexing
 - [x] Android OpenDocumentTree picker.
@@ -110,5 +120,15 @@ This checklist is based on source inspection, not a successful device test or pe
 5. P2: Finish hosted UI analytics/share discovery, refine insets and validate LAN address behavior.
 6. P3: Implement optional TLS with explicit certificate/trust UX.
 
+## Phase 0 acceptance criteria
+
+Phase 0 is complete only when all of the following are true:
+
+- [ ] The CI workflow completes `:app:assembleDebug`, `:app:testDebugUnitTest` and `:app:lintDebug` successfully on the PR commit.
+- [ ] The generated debug APK is retained as a workflow artifact for inspection.
+- [ ] No signing secret or local SDK configuration is required for the debug workflow.
+- [ ] A manual AndroidIDE / Code On The Go build and install is recorded separately; CI does not substitute for device validation.
+- [ ] The CI run URL, tested commit SHA and date are recorded before changing the Phase 0 verification marker to [✓].
+
 ## Audit scope and limitations
-Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. No application code was changed by this audit. This is static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed.
+Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. The original audit was static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed. The Phase 0 CI workflow is a follow-up change and its result must be read from the associated pull request checks.
