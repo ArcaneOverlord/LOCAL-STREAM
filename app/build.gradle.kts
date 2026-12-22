@@ -28,6 +28,9 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        // Work around an upstream Compose lint detector NPE with the current AGP/Kotlin toolchain.
+        // Keep every other lint check enabled; re-enable after the detector is fixed upstream.
+        disable += "MutableCollectionMutableState"
     }
 
     signingConfigs {
