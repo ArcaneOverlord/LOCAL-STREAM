@@ -63,4 +63,6 @@ Events include `TEST_RUN_STARTED`, `TEST_STARTED`, `TEST_FAILED`, `TEST_SKIPPED`
 
 The initial smoke tests only inspect the target application context and create/read/delete a uniquely named temporary file inside the app's own cache directory. They do not access user-selected SAF folders, modify preferences, start/stop the server, alter network settings, request broad storage access, or clear application data.
 
-The instrumentation test task is intentionally not part of the hosted GitHub CI job: that job has no attached physical device. Run it locally when requested or when validating a Phase 1 device change. A successful build alone does not mark device validation as verified.
+The instrumentation test task is intentionally not executed by the hosted GitHub CI job: that job has no attached physical device. CI compiles/packages the instrumentation APK; run the suite locally when requested or when validating a Phase 1 device change. A successful build alone does not mark device validation as verified.
+
+The current AGP/Kotlin toolchain caused an upstream Compose lint detector crash (`MutableCollectionMutableStateDetector`) during Phase 0 CI. The build temporarily disables only that single detector; all other lint checks remain enabled. Re-enable it after the upstream crash is fixed and confirm the lint task passes.
