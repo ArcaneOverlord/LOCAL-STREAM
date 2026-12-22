@@ -47,7 +47,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
 
       - name: Run debug build, unit tests and lint
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+        run: bash ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 
       - name: Upload debug APK and lint report
         if: always()
