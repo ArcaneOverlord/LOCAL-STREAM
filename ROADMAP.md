@@ -22,7 +22,7 @@ For every item, keep implementation status separate from verification status. A 
 - [x] Gradle wrapper pinned to Gradle 9.6.1.
 - [x] App package separation for UI, service, server, SAF, security and persistence.
 - [x] Manifest declares network, Wi-Fi, wake-lock, foreground-service, data-sync and notification permissions.
-- [~] CI validation: Android debug build, unit-test task and debug lint workflow added; awaiting a successful run on this branch.
+- [~] CI validation: Android debug build, instrumentation APK compilation, unit-test task and debug lint workflow are configured; awaiting a successful run. One upstream Compose lint detector (`MutableCollectionMutableState`) is temporarily disabled after it crashed lint analysis; all other lint checks remain enabled.
 - [?] AndroidIDE / Code On The Go build and install validation has not been performed in this audit.
 - [ ] Phase 0 does not include full feature/security test coverage; that remains tracked under Phase 1–3 and B7.
 
