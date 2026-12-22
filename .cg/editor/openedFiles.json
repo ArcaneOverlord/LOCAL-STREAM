@@ -20,12 +20,12 @@
       "selection": {
         "end": {
           "column": 0,
-          "index": 11266,
+          "index": 11265,
           "line": 290
         },
         "start": {
           "column": 0,
-          "index": 11266,
+          "index": 11265,
           "line": 290
         }
       }
@@ -50,17 +50,77 @@
       "selection": {
         "end": {
           "column": 0,
-          "index": 34673,
-          "line": 767
+          "index": 35836,
+          "line": 785
         },
         "start": {
           "column": 0,
-          "index": 34673,
-          "line": 767
+          "index": 35836,
+          "line": 785
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/ui/LocalStreamScreens.kt",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 44134,
+          "line": 983
+        },
+        "start": {
+          "column": 0,
+          "index": 44134,
+          "line": 983
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /ARCHITECTURE.md",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 0,
+          "line": 0
+        },
+        "start": {
+          "column": 0,
+          "index": 0,
+          "line": 0
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /ARCHITECTURE.mmd",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 0,
+          "line": 0
+        },
+        "start": {
+          "column": 0,
+          "index": 0,
+          "line": 0
+        }
+      }
+    },
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /ROADMAP.md",
+      "selection": {
+        "end": {
+          "column": 0,
+          "index": 0,
+          "line": 0
+        },
+        "start": {
+          "column": 0,
+          "index": 0,
+          "line": 0
         }
       }
     }
   ],
   "projectPath": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM ",
-  "selectedFile": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /app/src/main/java/com/arcane/localstream/server/LocalStreamServer.kt"
+  "selectedFile": "/storage/emulated/0/CodeOnTheGoProjects/LOCAL STREAM /ROADMAP.md"
 }

@@ -1,0 +1,39 @@
+ANDROID KTOR SERVER: VIRTUAL IP GUIDE
+=====================================
+
+Yes, you can assign a virtual IP to an Android Ktor server, though Android's security sandbox prevents apps from directly creating secondary IP aliases on hardware interfaces (like wlan0:1) without root access.
+
+Depending on who needs to reach your Ktor server, use one of the three approaches below:
+
+1. LOCAL ON-DEVICE VIRTUAL IPS (LOOPBACK RANGE)
+-----------------------------------------------
+Android's 'lo' (loopback) interface supports the entire 127.0.0.0/8 subnet out of the box without root or special permissions.
+
+* How it works: While 127.0.0.1 is standard localhost, your Ktor server can bind directly to any other IP in that range, such as 127.0.0.2 or 127.0.1.5.
+* Setup: Pass the custom loopback IP into the 'host' parameter of your Ktor embeddedServer (using the CIO or Netty engine):
+
+    embeddedServer(CIO, port = 8080, host = "127.0.0.2") {
+        // Ktor routing modules
+    }.start(wait = true)
+
+* Limitation: Only apps running on the same Android device can reach this IP; external devices on your Wi-Fi network cannot see it.
+
+
+2. NETWORK-WIDE VIRTUAL IPS (ANDROID VPNSERVICE)
+------------------------------------------------
+If external devices on your local network or the internet need to reach your Ktor server via a dedicated, consistent virtual IP, use Android's VpnService API.
+
+* How it works: VpnService creates a virtual 'tun0' network interface on the device without requiring root. You can assign a private virtual IP (e.g., 10.0.0.2) to this interface and bind your Ktor server to 0.0.0.0 or that specific tun0 IP.
+* Mesh VPNs (Recommended for External Access): Rather than writing raw packet routing for VpnService from scratch, install a mesh VPN app like Tailscale or ZeroTier on the host phone. They use VpnService under the hood to give your Android device a permanent virtual IP (like 100.x.y.z) that your Ktor server automatically listens on when bound to 0.0.0.0:
+
+    embeddedServer(CIO, port = 8080, host = "0.0.0.0") {
+        // Ktor routing modules
+    }.start(wait = true)
+
+
+3. VIRTUAL HOSTNAMES VIA MDNS (ALTERNATIVE TO STATIC VIRTUAL IPS)
+-----------------------------------------------------------------
+If your goal is simply avoiding changing Wi-Fi DHCP IP addresses when other local devices connect to your server, a virtual hostname is much easier than a virtual IP.
+
+* How it works: Use Android's NsdManager (Network Service Discovery) alongside your Ktor server to broadcast a local '.local' domain (e.g., myserver.local).
+* Benefit: Client devices on the same Wi-Fi can connect using the static hostname regardless of what physical IP the router assigns to your phone.
