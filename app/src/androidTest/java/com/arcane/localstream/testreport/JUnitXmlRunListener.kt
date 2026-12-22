@@ -70,7 +70,7 @@ class JUnitXmlRunListener : RunListener() {
                 className = className(description),
                 name = methodName(description),
                 durationSeconds = elapsed / 1_000_000_000.0,
-                failureMessage = failure?.message,
+                failureMessage = failure?.let { it.message ?: it.exception?.toString() ?: "Test failed" },
                 failureType = failure?.exception?.javaClass?.name,
                 failureTrace = trace,
                 skippedReason = skipReason
@@ -81,8 +81,8 @@ class JUnitXmlRunListener : RunListener() {
 
     override fun testRunFinished(result: Result) {
         val duration = (System.currentTimeMillis() - runStartedAt).coerceAtLeast(0L) / 1000.0
-        val report = buildXml(duration)
         try {
+            val report = buildXml(duration, result)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val directory = File(context.getExternalFilesDir(null) ?: context.filesDir, "test-reports")
             if (!directory.exists() && !directory.mkdirs()) error("Unable to create app-specific report directory")
@@ -101,8 +101,8 @@ class JUnitXmlRunListener : RunListener() {
         Log.i(TAG, "TEST_RUN_FINISHED tests=${result.runCount} failures=${result.failureCount} ignored=${result.ignoreCount} duration_s=$duration")
     }
 
-    private fun buildXml(duration: Double): String {
-        val failuresCount = cases.count { it.failureMessage != null }
+    private fun buildXml(duration: Double, result: Result): String {
+        val failuresCount = result.failureCount
         val skippedCount = cases.count { it.skippedReason != null }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val timestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date(runStartedAt))
