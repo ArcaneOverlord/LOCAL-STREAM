@@ -1,0 +1,144 @@
+ANDROID KTOR SERVER: ONE-TIME EXPIRING INVITE URL & INDEPENDENT SESSION
+========================================================================
+
+OVERVIEW
+--------
+To allow 1 user to join via a time-limited URL and retain access for a
+separate session duration even after the invite URL expires, separate the
+"Invite Key" (for entry) from the "Session Cookie/Token" (for ongoing access):
+
+1. Generate Invite URL:
+   - Create a cryptographically secure random token (e.g., /join?key=...).
+   - Store it in a thread-safe ConcurrentHashMap along with:
+     * keyExpiresAt: Timestamp when the invite link stops working.
+     * sessionDurationMs: How long the user's session lasts after joining.
+
+2. Validate & Consume (Single-Use):
+   - When a user hits /join?key=..., check if the key exists and is not expired.
+   - Immediately remove the key (activeInvites.remove(key)) so no second user
+     or refresh can reuse the link.
+
+3. Issue an Independent Session:
+   - Set a session cookie (or return a Bearer token) configured with
+     sessionDurationMs and redirect the user to the protected route.
+
+4. Enforce Session Access:
+   - Protected routes validate the active session timestamp rather than the
+     original invite key. The user stays logged in until their session timer
+     expires, even if the invite URL has already expired.
+
+
+KTOR IMPLEMENTATION (KOTLIN)
+----------------------------
+Dependency: io.ktor:ktor-server-sessions
+
+import io.ktor.http.*
+import io.ktor.server.application.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import io.ktor.server.sessions.*
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+
+// 1. Data models
+data class InviteTicket(
+    val keyExpiresAt: Long,
+    val sessionDurationMs: Long
+)
+
+data class UserSession(
+    val sessionId: String,
+    val expiresAt: Long
+)
+
+// Thread-safe store for active one-time invite keys
+val activeInvites = ConcurrentHashMap<String, InviteTicket>()
+
+// Helper to generate a secure URL-safe key
+fun generateInviteKey(keyTtlMs: Long, sessionTtlMs: Long): String {
+    val bytes = ByteArray(24)
+    SecureRandom().nextBytes(bytes)
+    val key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+    activeInvites[key] = InviteTicket(
+        keyExpiresAt = System.currentTimeMillis() + keyTtlMs,
+        sessionDurationMs = sessionTtlMs
+    )
+    return key
+}
+
+// 2. Ktor Module Setup
+fun Application.configureTemporaryAccess() {
+    install(Sessions) {
+        cookie<UserSession>("HOST_SESSION") {
+            cookie.path = "/"
+            cookie.httpOnly = true
+            // Note: Set cookie.secure = true if using HTTPS
+        }
+    }
+
+    routing {
+        // Endpoint the user clicks from the unique URL
+        get("/join") {
+            val key = call.parameters["key"]
+            if (key == null) {
+                call.respond(HttpStatusCode.BadRequest, "Missing access key.")
+                return@get
+            }
+
+            // Atomically remove the key so ONLY 1 user can ever claim it
+            val ticket = activeInvites.remove(key)
+            val now = System.currentTimeMillis()
+
+            if (ticket == null || now > ticket.keyExpiresAt) {
+                call.respond(HttpStatusCode.Forbidden, "Link is invalid, expired, or already used.")
+                return@get
+            }
+
+            // Key is valid! Create their independent session
+            val session = UserSession(
+                sessionId = java.util.UUID.randomUUID().toString(),
+                expiresAt = now + ticket.sessionDurationMs
+            )
+            call.sessions.set(session)
+
+            // Redirect to the protected area
+            call.respondRedirect("/app")
+        }
+
+        // Protected route
+        get("/app") {
+            val session = call.sessions.get<UserSession>()
+            val now = System.currentTimeMillis()
+
+            if (session == null || now > session.expiresAt) {
+                call.sessions.clear<UserSession>()
+                call.respond(HttpStatusCode.Unauthorized, "Your session has expired.")
+                return@get
+            }
+
+            val remainingSec = (session.expiresAt - now) / 1000
+            call.respondText("Access granted! Session expires in $remainingSec seconds.")
+        }
+    }
+}
+
+
+CRUCIAL EDGE CASES ON ANDROID
+-----------------------------
+* Link Previews Burn Single-Use Keys:
+  Messaging apps (WhatsApp, Telegram, Discord) automatically fetch shared URLs
+  to generate link previews, which will consume a GET-based single-use key
+  before the human clicks it.
+  -> Fix: Serve a lightweight HTML page with a "Join Session" button on
+     GET /join?key=... and only consume/remove the key on POST /join.
+
+* Host App Backgrounding:
+  Android kills background processes, which wipes in-memory maps and sessions.
+  -> Fix: Run the Ktor server inside an Android Foreground Service with a
+     persistent notification.
+
+* Memory Cleanup:
+  Periodically remove unclaimed expired keys from activeInvites via a
+  background coroutine so unused links do not accumulate in RAM.
