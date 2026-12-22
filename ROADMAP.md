@@ -32,6 +32,9 @@ For every item, keep implementation status separate from verification status. A 
 - [x] DocumentsContract cursor-based recursive indexing with depth cap.
 - [x] SAF-backed InputStream source; media stream path uses 64 KiB buffers.
 - [~] PathGuard rejects common traversal, null bytes, backslashes and malformed percent escapes, but normalizes leading/repeated slashes and does not reject encoded separators as its comment claims. URLDecoder also treats plus as a space. Add adversarial tests and define canonical URL-decoding rules.
+- [x] AndroidX instrumentation runner and local JUnit XML RunListener are configured; report is stored under the app-specific external files directory and mirrored to Logcat. See [LOCAL_INSTRUMENTATION_TESTING.md](docs/LOCAL_INSTRUMENTATION_TESTING.md).
+- [x] Safe instrumentation smoke tests cover target-context access and temporary cache-file round-trip/cleanup only.
+- [?] Physical-device instrumentation execution, XML retrieval through aShell/Shizuku and LogFox inspection are not yet recorded; do not mark device validation verified until completed.
 - [~] Recursive scan has a depth cap but no maximum entry count, byte budget, cancellation, pagination or cache. Large trees can consume substantial memory/CPU.
 
 ## Phase 2 — Ktor server and foreground service
@@ -105,7 +108,9 @@ For every item, keep implementation status separate from verification status. A 
 - [ ] Replace unsafe DOM construction and query-string credentials; verify mobile layout and keyboard/accessibility.
 
 ## Bonus B7 — Tests and release verification
-- [ ] No app/src/test, app/src/androidTest or .github/workflows entries were found in the inspected repository tree.
+- [x] Android instrumentation test source set, AndroidX runner and local JUnit XML report listener are present. The listener records test names, outcomes, durations, stack traces and device metadata; report-write errors do not mask test outcomes.
+- [x] A non-destructive instrumentation smoke test suite is present; it is limited to app context and temporary app-cache I/O.
+- [?] Physical-device execution and report retrieval through aShell/Shizuku plus LogFox review remain unverified.
 - [ ] Unit tests for PathGuard encoding/traversal vectors.
 - [ ] Unit tests for PolicyEngine precedence, visibility, action-specific authorization and key expiry/use limits.
 - [ ] Server integration tests for 401/403, bundle metadata filtering, rate limits, upload/delete gates and error redaction.
@@ -116,7 +121,7 @@ For every item, keep implementation status separate from verification status. A 
 1. P0: Fix mutation authorization action; fix bundle per-entry authorization; eliminate hosted UI stored XSS; remove query-string credential use; stop returning exception messages.
 2. P1: Add upload limits, timeouts, concurrency limits and partial-document cleanup; cap/prune rate-limit state; fix key counters and fallback serialization.
 3. P1: Wire auto-stop selection; restore Room processor or formally standardize and test SharedPreferences storage; fix clearLogs behavior.
-4. P2: Add unit/integration/device tests and CI; test API 26–36 foreground-service lifecycle.
+4. P2: Expand unit/integration/device tests and CI; test API 26–36 foreground-service lifecycle. Use the local XML/Logcat workflow documented in docs/LOCAL_INSTRUMENTATION_TESTING.md.
 5. P2: Finish hosted UI analytics/share discovery, refine insets and validate LAN address behavior.
 6. P3: Implement optional TLS with explicit certificate/trust UX.
 
@@ -129,6 +134,16 @@ Phase 0 is complete only when all of the following are true:
 - [ ] No signing secret or local SDK configuration is required for the debug workflow.
 - [ ] A manual AndroidIDE / Code On The Go build and install is recorded separately; CI does not substitute for device validation.
 - [ ] The CI run URL, tested commit SHA and date are recorded before changing the Phase 0 verification marker to [✓].
+
+## Phase 1 instrumentation acceptance criteria
+
+- [x] AndroidX instrumentation runner is configured for the app's debug variant.
+- [x] JUnit XML listener writes a device-specific report to app-scoped external storage and emits structured Logcat events.
+- [x] Listener escapes XML safely, captures full failure stack traces and treats report-write errors as non-fatal.
+- [x] Smoke tests avoid user SAF data, preferences, network configuration and service state.
+- [ ] Run `:app:connectedDebugAndroidTest` on a physical device and record the tested commit/device/API level.
+- [ ] Retrieve and inspect `instrumentation-results.xml` with aShell/Shizuku and confirm the `LOCAL_STREAM_TEST` events in LogFox.
+- [ ] Record the report path, test summary, tested commit SHA and date before marking device validation [✓].
 
 ## Audit scope and limitations
 Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. The original audit was static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed. The Phase 0 CI workflow is a follow-up change and its result must be read from the associated pull request checks.
