@@ -128,6 +128,9 @@ class SafIndexer(private val context: Context) {
                     }
                 }
             }
+            if (truncationReason == null && timeLimitReached()) {
+                truncationReason = "MAX_DURATION"
+            }
         }
 
         walk(rootDocId, "", 0)
