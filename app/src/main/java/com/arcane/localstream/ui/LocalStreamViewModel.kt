@@ -163,7 +163,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             isEnabled = true,
             defaultVisibility = Visibility.PRIVATE,
             defaultKeyPolicy = KeyPolicy.MASTER_KEY,
-            defaultDownloadPolicy = DownloadPolicy.STREAM_ONLY,
+            defaultDownloadPolicy = DownloadPolicy.ALL,
             createdAtEpochMs = System.currentTimeMillis()
         )
         val rootRule = AccessRuleEntity(
@@ -174,7 +174,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             allowRead = true,
             allowWrite = false,
             allowDelete = false,
-            downloadPolicy = DownloadPolicy.STREAM_ONLY,
+            downloadPolicy = DownloadPolicy.ALL,
             keyPolicy = KeyPolicy.MASTER_KEY,
             requiredKeyId = null
         )
