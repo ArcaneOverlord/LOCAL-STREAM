@@ -119,6 +119,16 @@ class PolicyEngineTest {
         assertEquals("DENY_AUTH", (denied as PolicyDecision.Deny).code)
     }
 
+    @Test fun requiredKeyPinPreventsMasterKeyBypass() {
+        val pinned = rule("", visibility = Visibility.PRIVATE, key = KeyPolicy.MASTER_KEY)
+            .copy(requiredKeyId = "specific_key")
+        val decision = engine.evaluate(
+            share, "a.txt", RequestedAction.READ_META, listOf(pinned), emptyList(),
+            AuthContext(providedKey = "master-secret", masterKeyPlaintext = "master-secret", nowEpochMs = 10_000L)
+        )
+        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+    }
+
     @Test fun hiddenPathRequiresAuthenticationEvenWithNoKeyPolicy() {
         val hidden = rule("", visibility = Visibility.HIDDEN, key = KeyPolicy.NO_KEY)
         val denied = engine.evaluate(share, "secret.txt", RequestedAction.STREAM_INLINE, listOf(hidden), emptyList(), noAuth)
