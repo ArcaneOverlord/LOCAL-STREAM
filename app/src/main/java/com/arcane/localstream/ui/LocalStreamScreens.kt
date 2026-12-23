@@ -241,7 +241,7 @@ fun LocalStreamApp(
     }
 
     if (state.showQrSheet) {
-        val qrPayload = state.masterKeyPlaintext?.let { "$primaryUrl/?key=$it" } ?: primaryUrl
+        val qrPayload = primaryUrl
         QrShareSheetDialog(
             payload = qrPayload,
             onCopy = { clipboard.setText(AnnotatedString(qrPayload)) },
@@ -672,6 +672,7 @@ private fun SharesRulesTab(
         var visibility by remember(existingRoot.id) { mutableStateOf(existingRoot.visibility) }
         var downloadPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.downloadPolicy) }
         var keyPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.keyPolicy) }
+        var requiredKeyId by remember(existingRoot.id) { mutableStateOf(existingRoot.requiredKeyId.orEmpty()) }
         var allowWrite by remember(existingRoot.id) { mutableStateOf(existingRoot.allowWrite) }
 
         AlertDialog(
@@ -683,7 +684,7 @@ private fun SharesRulesTab(
                     Text("Visibility: ${visibility.name}", color = ObsidianTokens.OnSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Visibility.values().forEach { v ->
-                            FilterChip(selected = visibility == v, onClick = { visibility = v }, label = { Text(v.name) })
+                            FilterChip(selected = visibility == v, onClick = { visibility = v; if (v != Visibility.PUBLIC && keyPolicy == KeyPolicy.NO_KEY) keyPolicy = KeyPolicy.MASTER_KEY }, label = { Text(v.name) })
                         }
                     }
                     Text("Download: ${downloadPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
@@ -692,6 +693,24 @@ private fun SharesRulesTab(
                             FilterChip(selected = downloadPolicy == dp, onClick = { downloadPolicy = dp }, label = { Text(dp.name) })
                         }
                     }
+                    Text("Key policy: ${keyPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        KeyPolicy.values().forEach { policy ->
+                            FilterChip(
+                                selected = keyPolicy == policy,
+                                onClick = { keyPolicy = policy },
+                                enabled = policy != KeyPolicy.NO_KEY || visibility == Visibility.PUBLIC,
+                                label = { Text(policy.name) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = requiredKeyId,
+                        onValueChange = { requiredKeyId = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Required key ID (optional)") },
+                        singleLine = true
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -709,6 +728,7 @@ private fun SharesRulesTab(
                             visibility = visibility,
                             downloadPolicy = downloadPolicy,
                             keyPolicy = keyPolicy,
+                            requiredKeyId = requiredKeyId.trim().ifBlank { null },
                             allowWrite = allowWrite && share.hasPersistableWrite
                         )
                     )
@@ -728,11 +748,15 @@ private fun SharesRulesTab(
 private fun KeysManagerTab(
     state: DashboardUiState,
     onCopy: (String) -> Unit,
-    onCreateScopedKey: (String, String?, Long?) -> Unit,
+    onCreateScopedKey: (String, String?, Long?, Int?) -> Unit,
     onDismissGenerated: () -> Unit,
     onRevoke: (String) -> Unit
 ) {
     var labelInput by remember { mutableStateOf("") }
+    var scopeInput by remember { mutableStateOf("") }
+    var ttlHoursInput by remember { mutableStateOf("24") }
+    var maxUsesInput by remember { mutableStateOf("") }
+    var revealMasterKey by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -750,39 +774,70 @@ private fun KeysManagerTab(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Master key (Keystore-backed)", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
                     Text(
-                        text = state.masterKeyPlaintext ?: "Unavailable",
+                        text = state.masterKeyPlaintext?.let { if (revealMasterKey) it else "••••••••••••••••••••" } ?: "Unavailable",
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall,
                         color = ObsidianTokens.Secondary
                     )
                     state.masterKeyPlaintext?.let { mk ->
-                        OutlinedButton(onClick = { onCopy(mk) }) {
-                            Text("Copy master key")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { revealMasterKey = !revealMasterKey }) {
+                                Text(if (revealMasterKey) "Hide master key" else "Reveal master key")
+                            }
+                            OutlinedButton(onClick = { onCopy(mk) }) {
+                                Text("Copy master key")
+                            }
                         }
                     }
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = labelInput,
                     onValueChange = { labelInput = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("New key label") },
                     singleLine = true
                 )
+                OutlinedTextField(
+                    value = scopeInput,
+                    onValueChange = { scopeInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Share ID scope (blank = all shares)") },
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = ttlHoursInput,
+                        onValueChange = { ttlHoursInput = it.filter { char -> char.isDigit() } },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Expiry hours (0 = never)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = maxUsesInput,
+                        onValueChange = { maxUsesInput = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Max uses (blank = unlimited)") },
+                        singleLine = true
+                    )
+                }
                 Button(
                     onClick = {
-                        onCreateScopedKey(labelInput, null, 24L)
+                        val ttl = ttlHoursInput.toLongOrNull()?.takeIf { it > 0L }
+                        val maxUses = maxUsesInput.toIntOrNull()?.takeIf { it > 0 }
+                        onCreateScopedKey(labelInput, scopeInput.trim().ifBlank { null }, ttl, maxUses)
                         labelInput = ""
+                        scopeInput = ""
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ObsidianTokens.Primary,
                         contentColor = ObsidianTokens.OnPrimary
                     )
                 ) {
-                    Text("Create")
+                    Text("Create key")
                 }
             }
         }
@@ -819,8 +874,17 @@ private fun KeysManagerTab(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(key.label, style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = key.id,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ObsidianTokens.Secondary
+                            )
+                            TextButton(onClick = { onCopy(key.id) }) { Text("Copy ID") }
+                        }
                         Text(
-                            text = "Scope: ${key.scopeShareId ?: "Global"} · Uses: ${key.usesCount}",
+                            text = "Scope: ${key.scopeShareId ?: "Global"} · Uses: ${key.usesCount}/${key.maxUses?.toString() ?: "∞"} · Expires: ${key.expiresAtEpochMs?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Never"}",
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianTokens.OnSurfaceVariant

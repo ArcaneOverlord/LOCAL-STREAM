@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     // Enable only if present in your offline CoGo / AndroidIDE repo:
     // alias(libs.plugins.kotlin.serialization)
     // alias(libs.plugins.ksp)
@@ -111,7 +112,6 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 val ktorVersion = "3.0.3"
-val roomVersion = "2.7.0"
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
@@ -139,13 +139,9 @@ dependencies {
     implementation("io.ktor:ktor-server-partial-content-jvm:$ktorVersion")
     implementation("io.ktor:ktor-server-auto-head-response-jvm:$ktorVersion")
     implementation("io.ktor:ktor-server-status-pages-jvm:$ktorVersion")
-    implementation("io.ktor:ktor-server-cors-jvm:$ktorVersion")
     implementation("io.ktor:ktor-server-content-negotiation-jvm:$ktorVersion")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:$ktorVersion")
 
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    // ksp("androidx.room:room-compiler:$roomVersion")
 
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.google.zxing:core:3.5.3")

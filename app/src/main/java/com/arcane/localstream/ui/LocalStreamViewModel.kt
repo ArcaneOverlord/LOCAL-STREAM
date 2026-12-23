@@ -49,11 +49,14 @@ data class DashboardUiState(
 
 class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
+    companion object { private val AUTO_STOP_OPTIONS = setOf("Auto-stop 15m", "Auto-stop 1h", "Auto-stop 4h", "Never") }
+
     private val store = LocalStreamStore.getInstance(app)
+    private val settingsPrefs = app.getSharedPreferences("local_stream_settings", 0)
 
     private val _tab = MutableStateFlow(AppTab.SERVER)
     private val _port = MutableStateFlow(LocalStreamService.DEFAULT_PORT)
-    private val _autoStopLabel = MutableStateFlow("Auto-stop 1h")
+    private val _autoStopLabel = MutableStateFlow((settingsPrefs.getString("auto_stop_label", "Auto-stop 1h") ?: "Auto-stop 1h").takeIf { it in AUTO_STOP_OPTIONS } ?: "Auto-stop 1h")
     private val _lastGeneratedKey = MutableStateFlow<String?>(null)
     private val _masterKey = MutableStateFlow<String?>(null)
     private val _showQrSheet = MutableStateFlow(false)
@@ -114,7 +117,9 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAutoStopLabel(label: String) {
+        if (label !in AUTO_STOP_OPTIONS) return
         _autoStopLabel.value = label
+        settingsPrefs.edit().putString("auto_stop_label", label).apply()
     }
 
     fun setShowQrSheet(show: Boolean) {
@@ -129,7 +134,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         when (LocalStreamService.status.value) {
             is ServerStatus.Running, is ServerStatus.Starting -> LocalStreamService.stop(ctx)
-            is ServerStatus.Stopped, is ServerStatus.Error -> LocalStreamService.start(ctx, _port.value)
+            is ServerStatus.Stopped, is ServerStatus.Error -> LocalStreamService.start(ctx, _port.value, autoStopMillis(_autoStopLabel.value))
         }
     }
 
@@ -204,12 +209,13 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun createScopedKey(label: String, scopeShareId: String?, ttlHours: Long?) {
+    fun createScopedKey(label: String, scopeShareId: String?, ttlHours: Long?, maxUses: Int? = null) {
         val rawToken = "ls_scoped_" + KeyCrypto.generateToken(20)
         val saltHex = KeyCrypto.generateSaltHex()
         val hashHex = KeyCrypto.hashToken(rawToken, saltHex)
         val now = System.currentTimeMillis()
-        val expiresAt = ttlHours?.let { now + it * 3_600_000L }
+        val safeTtlHours = ttlHours?.coerceIn(1L, 24L * 365L * 10L)
+        val expiresAt = safeTtlHours?.let { now + it * 3_600_000L }
 
         val entity = ApiKeyEntity(
             id = "key_${UUID.randomUUID().toString().take(8)}",
@@ -218,14 +224,23 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             saltHex = saltHex,
             scopeShareId = scopeShareId,
             expiresAtEpochMs = expiresAt,
+            maxUses = maxUses?.takeIf { it > 0 },
             isActive = true,
             createdAtEpochMs = now
         )
 
         viewModelScope.launch {
+            if (scopeShareId != null && store.getShare(scopeShareId) == null) return@launch
             store.upsertKey(entity)
             _lastGeneratedKey.value = rawToken
         }
+    }
+
+    private fun autoStopMillis(label: String): Long = when (label) {
+        "Auto-stop 15m" -> 15L * 60_000L
+        "Auto-stop 4h" -> 4L * 60L * 60_000L
+        "Never" -> 0L
+        else -> LocalStreamService.DEFAULT_AUTO_STOP_MS
     }
 
     fun clearLastGeneratedKey() {

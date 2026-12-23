@@ -53,8 +53,10 @@ object KeyCrypto {
 
     fun verifyToken(token: String?, saltHex: String, expectedHashHex: String): Boolean {
         if (token.isNullOrBlank()) return false
-        val candidateHash = hashToken(token.trim(), saltHex)
-        return constantTimeEqualsHex(expectedHashHex, candidateHash)
+        return runCatching {
+            val candidateHash = hashToken(token.trim(), saltHex)
+            constantTimeEqualsHex(expectedHashHex, candidateHash)
+        }.getOrDefault(false)
     }
 
     /**

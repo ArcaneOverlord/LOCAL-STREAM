@@ -23,10 +23,10 @@ Package root: com.arcane.localstream; one Android app module.
 - MainActivity hosts Compose, requests POST_NOTIFICATIONS on Android 13+, sets edge-to-edge decor and registers OpenDocumentTree.
 - LocalStreamViewModel exposes DashboardUiState using StateFlow/combine; manages tabs, port, server toggle, shares, rules, scoped keys, QR and log state.
 - LocalStreamService owns foreground execution, Ktor server lifecycle, notification Stop action, auto-stop coroutine, partial WakeLock and Wi-Fi lock.
-- LocalStreamServer embeds Ktor CIO and owns HTTP routes, request validation, authorization/policy, streaming and audit logging.
+- LocalStreamServer embeds Ktor CIO and owns HTTP routes, request validation, authorization/policy, hosted browser assets, streaming and audit logging.
 - PathGuard validates client relative paths. SafIndexer enumerates SAF documents. SafStreamSource opens SAF streams.
 - PolicyEngine resolves effective per-path access. KeyCrypto creates/verifies scoped tokens and encrypts the master key with Android Keystore.
-- Room entities/DAO/database are present. LocalStreamStore checks for generated LocalStreamDatabase_Impl and otherwise uses SharedPreferences JSON plus StateFlows.
+- LocalStreamStore uses SharedPreferences JSON plus StateFlows as the explicit persistence backend; the inactive Room implementation was removed.
 - NetworkAddressResolver enumerates non-loopback/non-link-local IPv4 addresses and prioritizes common LAN prefixes.
 - PrecisionObsidianTheme implements the dark visual system.
 

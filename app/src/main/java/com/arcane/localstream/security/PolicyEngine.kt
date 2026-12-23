@@ -33,6 +33,16 @@ class PolicyEngine {
         val normalizedPath = guarded.normalizedPath
         val rule = resolveEffectiveRule(share, normalizedPath, rules)
 
+        if (rule.visibility == Visibility.HIDDEN &&
+            action in setOf(RequestedAction.LIST_TREE, RequestedAction.READ_META)
+        ) {
+            return PolicyDecision.Deny(404, "NOT_FOUND", "Item not found")
+        }
+
+        if (rule.visibility != Visibility.PUBLIC && rule.keyPolicy == KeyPolicy.NO_KEY) {
+            return PolicyDecision.Deny(403, "INVALID_KEY_POLICY", "Private and hidden paths must require an access key")
+        }
+
         // 1. Check action-specific gates
         when (action) {
             RequestedAction.UPLOAD_WRITE -> {
@@ -46,7 +56,7 @@ class PolicyEngine {
                 }
             }
             RequestedAction.DOWNLOAD_ATTACHMENT -> {
-                if (!rule.allowRead || rule.downloadPolicy == DownloadPolicy.NONE || rule.downloadPolicy == DownloadPolicy.STREAM_ONLY) {
+                if (!rule.allowRead || rule.downloadPolicy != DownloadPolicy.ALL) {
                     return PolicyDecision.Deny(403, "DENY_DOWNLOAD", "Attachment download disabled by policy")
                 }
             }
@@ -59,11 +69,12 @@ class PolicyEngine {
 
         // 2. Visibility + Key Policy evaluation
         val requiresAuth = when (rule.visibility) {
-            Visibility.PUBLIC -> rule.keyPolicy != KeyPolicy.NO_KEY && action in setOf(
+            Visibility.PUBLIC -> action in setOf(
                 RequestedAction.UPLOAD_WRITE,
                 RequestedAction.DELETE_ITEM
-            )
-            Visibility.PRIVATE, Visibility.HIDDEN -> rule.keyPolicy != KeyPolicy.NO_KEY
+            ) || rule.keyPolicy != KeyPolicy.NO_KEY || rule.requiredKeyId != null
+            Visibility.PRIVATE -> true
+            Visibility.HIDDEN -> true
         }
 
         if (!requiresAuth) {
@@ -71,7 +82,7 @@ class PolicyEngine {
                 effectiveRulePath = normalizedPath,
                 matchedKeyId = null,
                 allowAttachment = action == RequestedAction.DOWNLOAD_ATTACHMENT &&
-                    rule.downloadPolicy in setOf(DownloadPolicy.ALL, DownloadPolicy.SELECTED)
+                    rule.downloadPolicy == DownloadPolicy.ALL
             )
         }
 
@@ -81,7 +92,7 @@ class PolicyEngine {
         }
 
         // Check Master Key if applicable
-        if (rule.keyPolicy == KeyPolicy.MASTER_KEY) {
+        if (rule.keyPolicy == KeyPolicy.MASTER_KEY && rule.requiredKeyId == null) {
             val master = auth.masterKeyPlaintext
             if (master != null && constantTimeTextEquals(master, provided)) {
                 return PolicyDecision.Allow(
