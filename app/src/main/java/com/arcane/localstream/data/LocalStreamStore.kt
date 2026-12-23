@@ -43,6 +43,11 @@ class LocalStreamStore private constructor(context: Context) {
         _rules.value = updatedRules
         saveShares(updatedShares)
         saveRules(updatedRules)
+        synchronized(keyMutationLock) {
+            val updatedKeys = _keys.value.filterNot { it.scopeShareId == shareId }
+            _keys.value = updatedKeys
+            saveKeys(updatedKeys)
+        }
     }
 
 
