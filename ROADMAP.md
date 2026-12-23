@@ -60,7 +60,7 @@ This roadmap separates source implementation from test and device verification. 
 - [x] Public shares still require an API key for mutation; hidden paths are omitted from tree/bundle metadata and require authentication for direct access.
 - [x] Private/default share settings remain PRIVATE, MASTER_KEY and STREAM_ONLY; attachment policy is independent of stream permission.
 - [x] Scoped API tokens use random token material, per-token salt, SHA-256 and constant-time digest comparison; malformed stored hash material fails closed.
-- [x] Master key is encrypted with Android Keystore using AES-GCM.
+- [x] Master key is encrypted with Android Keystore using AES-GCM; the Keys screen masks it until explicit reveal.
 - [x] API keys enforce expiry, share scope and max-use limits; use consumption is synchronized and persisted.
 - [x] SharedPreferences JSON is the explicit persistence backend. The previous reflective Room selection was inactive because Room code generation was not configured; unused Room entities/DAO/database and runtime dependencies were removed rather than presenting an ungenerated backend as active.
 - [x] SharedPreferences key serialization includes maxUses and usesCount; clearLogs updates the active backend.
@@ -72,7 +72,7 @@ This roadmap separates source implementation from test and device verification. 
 
 - [x] GET / serves a responsive single-page share browser with Share ID and access-key inputs, filtering, pagination and bundle action.
 - [x] Tree and bundle apply per-path visibility/read policy; hidden/restricted entries and their totals are not included in the bundle listing.
-- [x] File names and provider metadata are inserted with DOM nodes and textContent, not interpolated into innerHTML.
+- [x] File names and provider metadata are inserted with DOM nodes and textContent, not interpolated into innerHTML; JavaScript/CSS are external same-origin assets under a strict CSP.
 - [x] Hosted API calls send credentials in Authorization headers, not URL query parameters.
 - [x] Stream, Download and Bundle actions fetch content and create browser Blob URLs; downloads use a generated filename.
 - [~] Blob-based download buffers the response in browser memory. Very large-file downloads may be memory-intensive; device/browser testing is required.
