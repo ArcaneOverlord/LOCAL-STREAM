@@ -65,8 +65,9 @@ The suite contains two categories:
 
 - Safe smoke checks inspect the target application context and create/read/delete a uniquely named temporary file inside the app's own cache directory.
 - Hosted-server checks start an isolated loopback Ktor server on an ephemeral port, verify the hosted page contains the browser/download controls, verify private tree requests are rejected without credentials, verify query-string keys are not accepted, and create/remove uniquely named temporary share/key records while checking quota persistence and enforcement.
+- Folder-revocation checks verify exact-URI cleanup removes every duplicate Local Stream registration, associated path rules and share-scoped keys while preserving unrelated folders and global keys; they also verify that an absent persisted SAF grant is handled without error.
 
-The suite does not access the user's selected SAF folders, change network settings, request broad storage access, clear application data, or stop the app's foreground server service. The hosted-server tests exercise HTTP routing and authentication; they do not substitute for a real SAF provider test.
+The suite does not access the user's selected SAF folders, change network settings, request broad storage access, clear application data, or stop the app's foreground server service. The hosted-server tests exercise HTTP routing and authentication; they do not substitute for a real SAF provider test. The revocation tests use isolated synthetic content URIs and test persisted-grant absence; successful release of a real provider-issued persisted grant still requires manual validation with a folder selected through the system picker.
 
 The instrumentation test task is intentionally not executed by the hosted GitHub CI job: that job has no attached physical device. CI compiles/packages the instrumentation APK; run the suite locally when validating Phase 1–3 changes. A successful build alone does not mark device validation as verified. Record the exact commit SHA, device model/API, XML counts and relevant Logcat events in ROADMAP.md.
 
