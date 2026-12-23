@@ -78,7 +78,7 @@ This roadmap separates source implementation from test and device verification. 
 - [x] Stream, Download and Bundle actions fetch content and create browser Blob URLs; downloads use a generated filename.
 - [~] Blob-based download buffers the response in browser memory. Very large-file downloads may be memory-intensive; device/browser testing is required.
 - [~] Share IDs are entered manually; there is no remote share discovery or share switcher.
-- [~] Key UI still focuses on global key creation; per-share key scope and custom TTL/use-limit controls are not fully exposed.
+- [x] Keys UI supports global or share-scoped keys, custom expiry, max-use limits and copyable key IDs; root rules can pin a specific key.
 - [?] Instrumentation verifies hosted page delivery and authentication rejection; full tree/stream/download success with a real SAF provider must be verified on device.
 
 ## Cross-phase tests and release gates
