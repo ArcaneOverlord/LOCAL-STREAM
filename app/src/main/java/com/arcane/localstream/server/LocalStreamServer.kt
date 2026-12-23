@@ -519,9 +519,17 @@ class LocalStreamServer(
     private suspend fun checkRateLimit(call: ApplicationCall): Boolean {
         val ip = call.request.local.remoteAddress
         val now = System.currentTimeMillis()
-        if (clientRateWindows.size > 4096) {
+        if (clientRateWindows.size >= 4096 && !clientRateWindows.containsKey(ip)) {
             val staleBefore = now - 120_000L
             clientRateWindows.entries.removeAll { it.value.windowStartMs < staleBefore }
+            if (clientRateWindows.size >= 4096) {
+                recordAudit(call, null, 503, 0L, "RATE_LIMIT_CAPACITY")
+                call.respond(
+                    HttpStatusCode.ServiceUnavailable,
+                    ErrorResponseDto("RATE_LIMIT_CAPACITY", "Server request capacity is temporarily full")
+                )
+                return false
+            }
         }
         var allowed = true
         clientRateWindows.compute(ip) { _, prev ->
