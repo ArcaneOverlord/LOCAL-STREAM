@@ -713,7 +713,7 @@ class LocalStreamServer(
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>Local Stream</title>
           <style>
-            :root{--bg:#111317;--low:#1A1C20;--lowest:#0C0E12;--line:#424936;--fg:#E2E2E8;--muted:#C2CAB0;--lime:#CCFF80;--sky:#7BD0FF;}
+            :root{--bg:#111317;--low:#1A1C20;--lowest:#0C0E12;--line:#424936;--fg:#E2E2E8;--muted:#C2CAB0;--lime:#CCFF80;--sky:#7BD0FF;--warn:#FFB4AB;}
             *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;}
             header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--lowest);border-bottom:1px solid var(--line);}
             .brand{display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px;}
@@ -726,26 +726,37 @@ class LocalStreamServer(
             button.primary{background:var(--lime);color:#213600;border-color:var(--lime);font-weight:600;}
             .panel{background:var(--low);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
             table{width:100%;border-collapse:collapse;}
-            th,td{padding:10px 14px;border-bottom:1px solid rgba(66,73,54,.5);text-align:left;font-size:14px;}
+            th,td{padding:10px 14px;border-bottom:1px solid rgba(66,73,54,.5);text-align:left;font-size:14px;overflow-wrap:anywhere;}
             th{font-size:12px;color:var(--muted);background:var(--lowest);}
             .mono{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);}
+            .help{color:var(--muted);font-size:13px;line-height:1.5;background:var(--low);border:1px solid var(--line);border-radius:10px;padding:12px;}
+            .warning{color:var(--warn);font-size:12px;line-height:1.5}
             a{color:var(--sky);text-decoration:none;margin-right:10px;}
+            #load-more[hidden]{display:none}
           </style>
         </head>
         <body>
           <header>
             <div class="brand">Local Stream <span class="ip" id="host-ip"></span></div>
             <div class="bar">
-              <input id="share-id" placeholder="shareId (e.g. share_...)" />
-              <input id="api-key" placeholder="key (optional)" />
+              <input id="share-id" aria-label="Share ID" placeholder="Share ID (share_...)" />
+              <input id="api-key" aria-label="Access key" type="password" autocomplete="off" placeholder="Access key" />
               <button class="primary" onclick="loadTree()">Load Tree</button>
               <button onclick="openBundle()">Bundle</button>
             </div>
           </header>
           <main>
+            <section class="help">
+              <strong>How to open a share</strong><br />
+              In the Android app, open <strong>Shares</strong>, add a folder, then copy its Share ID into this page.
+              Shares are private and require a key by default. Open <strong>Keys → Master key</strong> in the app
+              and use that key here, unless you configured another access policy.
+              The access key is sent to this local server. Do not use this page over an untrusted network:
+              HTTP does not encrypt credentials or file contents.
+            </section>
             <div class="bar">
               <input id="filter" placeholder="Filter files..." oninput="renderRows()" />
-              <span class="mono" id="status">Ready</span>
+              <span class="mono" id="status" role="status" aria-live="polite">Enter a Share ID to begin.</span>
             </div>
             <div class="panel">
               <table>
@@ -753,45 +764,95 @@ class LocalStreamServer(
                 <tbody id="rows"></tbody>
               </table>
             </div>
+            <div class="bar">
+              <button id="load-more" onclick="loadMore()" hidden>Load more</button>
+              <span class="warning" id="scan-warning"></span>
+            </div>
           </main>
           <script>
             document.getElementById('host-ip').textContent = location.host;
             let currentItems = [];
             let currentShare = '';
+            let nextOffset = null;
+            const pageSize = 200;
             function qKey(){ const k = document.getElementById('api-key').value.trim(); return k ? '&key=' + encodeURIComponent(k) : ''; }
             function qKeyFirst(){ const k = document.getElementById('api-key').value.trim(); return k ? '?key=' + encodeURIComponent(k) : ''; }
+            function showHttpError(status){
+              if(status === 401 || status === 403) return 'Access denied. Check the Share ID and access key; shares are private by default.';
+              if(status === 404) return 'Share not found. Check that the Share ID was copied from the app.';
+              return 'Request failed (HTTP ' + status + '). Check the server and try again.';
+            }
             async function loadTree(){
               currentShare = document.getElementById('share-id').value.trim();
-              if(!currentShare) return;
-              document.getElementById('status').textContent = 'Loading...';
-              const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) + qKey());
-              if(!res.ok){ document.getElementById('status').textContent = 'HTTP ' + res.status; return; }
-              const data = await res.json();
-              currentItems = data.items || [];
-              document.getElementById('status').textContent = data.alias + ' (' + currentItems.length + ')';
-              renderRows();
+              currentItems = [];
+              nextOffset = null;
+              document.getElementById('rows').replaceChildren();
+              document.getElementById('load-more').hidden = true;
+              document.getElementById('scan-warning').textContent = '';
+              if(!currentShare){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
+              await loadPage(true);
+            }
+            async function loadMore(){ if(nextOffset !== null) await loadPage(false); }
+            async function loadPage(reset){
+              const status = document.getElementById('status');
+              status.textContent = reset ? 'Loading share...' : 'Loading more...';
+              const offset = reset ? 0 : nextOffset;
+              try {
+                const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) +
+                  '&offset=' + offset + '&limit=' + pageSize + qKey());
+                if(!res.ok){ status.textContent = showHttpError(res.status); return; }
+                const data = await res.json();
+                currentItems = reset ? (data.items || []) : currentItems.concat(data.items || []);
+                nextOffset = data.nextOffset === undefined ? null : data.nextOffset;
+                status.textContent = data.alias + ' · ' + currentItems.length + ' of ' + data.totalItems;
+                document.getElementById('load-more').hidden = nextOffset === null;
+                if(data.scanTruncated){
+                  document.getElementById('scan-warning').textContent =
+                    'Partial listing: scan reached ' + (data.truncationReason || 'a safety limit') +
+                    '. Reduce the folder size or split it into smaller shares.';
+                }
+                renderRows();
+              } catch(_error) {
+                status.textContent = 'Could not reach Local Stream. Check that the server is running and try again.';
+              }
             }
             function renderRows(){
-              const f = document.getElementById('filter').value.toLowerCase();
+              const filter = document.getElementById('filter').value.toLowerCase();
               const tbody = document.getElementById('rows');
-              tbody.innerHTML = '';
-              for(const it of currentItems){
-                if(f && !it.relativePath.toLowerCase().includes(f)) continue;
-                const tr = document.createElement('tr');
-                const encPath = it.relativePath.split('/').map(encodeURIComponent).join('/');
-                const streamUrl = '/stream/' + encodeURIComponent(currentShare) + '/' + encPath + qKeyFirst();
-                const dlUrl = '/download/' + encodeURIComponent(currentShare) + '/' + encPath + qKeyFirst();
-                tr.innerHTML = '<td>' + it.relativePath + '</td>' +
-                  '<td class="mono">' + (it.isDirectory ? 'DIR' : it.mimeType) + '</td>' +
-                  '<td class="mono">' + it.sizeBytes + '</td>' +
-                  '<td>' + (it.isDirectory ? '' : '<a href="' + streamUrl + '" target="_blank">Stream</a><a href="' + dlUrl + '">Download</a>') + '</td>';
-                tbody.appendChild(tr);
+              tbody.replaceChildren();
+              for(const item of currentItems){
+                if(filter && !item.relativePath.toLowerCase().includes(filter)) continue;
+                const row = document.createElement('tr');
+                const name = document.createElement('td');
+                name.textContent = item.relativePath;
+                const type = document.createElement('td');
+                type.className = 'mono';
+                type.textContent = item.isDirectory ? 'DIR' : item.mimeType;
+                const size = document.createElement('td');
+                size.className = 'mono';
+                size.textContent = String(item.sizeBytes);
+                const actions = document.createElement('td');
+                if(!item.isDirectory){
+                  const encodedPath = item.relativePath.split('/').map(encodeURIComponent).join('/');
+                  const stream = document.createElement('a');
+                  stream.href = '/stream/' + encodeURIComponent(currentShare) + '/' + encodedPath + qKeyFirst();
+                  stream.target = '_blank';
+                  stream.rel = 'noopener noreferrer';
+                  stream.textContent = 'Stream';
+                  const download = document.createElement('a');
+                  download.href = '/download/' + encodeURIComponent(currentShare) + '/' + encodedPath + qKeyFirst();
+                  download.rel = 'noopener noreferrer';
+                  download.textContent = 'Download';
+                  actions.append(stream, download);
+                }
+                row.append(name, type, size, actions);
+                tbody.appendChild(row);
               }
             }
             function openBundle(){
-              const s = document.getElementById('share-id').value.trim();
-              if(!s) return;
-              window.open('/bundle/' + encodeURIComponent(s) + qKeyFirst(), '_blank');
+              const shareId = document.getElementById('share-id').value.trim();
+              if(!shareId){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
+              window.open('/bundle/' + encodeURIComponent(shareId) + qKeyFirst(), '_blank', 'noopener');
             }
           </script>
         </body>
