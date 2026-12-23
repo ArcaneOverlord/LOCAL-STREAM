@@ -44,7 +44,6 @@ import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.children
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -116,6 +115,7 @@ class LocalStreamServer(
 ) {
     private var engine: EmbeddedServer<*, *>? = null
     private val logScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingAuditJobs = ConcurrentHashMap.newKeySet<Job>()
 
     val activeStreams = AtomicInteger(0)
     val totalBytesServed = AtomicLong(0L)
@@ -534,7 +534,7 @@ class LocalStreamServer(
         engine = null
         runBlocking(Dispatchers.IO) {
             withTimeoutOrNull(2_000L) {
-                logScope.coroutineContext[Job]?.children?.toList()?.joinAll()
+                pendingAuditJobs.toList().joinAll()
             }
         }
         logScope.cancel()
@@ -756,7 +756,7 @@ class LocalStreamServer(
         val safePath = call.request.local.uri.substringBefore('?')
         val clientIp = call.request.local.remoteAddress
         val method = call.request.local.method.value
-        logScope.launch {
+        val job = logScope.launch {
             store.insertLog(
                 AuditLogEntity(
                     timestampEpochMs = System.currentTimeMillis(),
@@ -770,6 +770,8 @@ class LocalStreamServer(
                 )
             )
         }
+        pendingAuditJobs.add(job)
+        job.invokeOnCompletion { pendingAuditJobs.remove(job) }
     }
 
     private fun buildHostedWebUiScript(): String = """
