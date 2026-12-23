@@ -481,22 +481,6 @@ class LocalStreamServer(
                         masterKey
                     ) ?: return@delete
 
-                    if (!share.hasPersistableWrite) {
-                        recordAudit(call, shareId, 403, 0L, "NO_SAF_WRITE_GRANT")
-                        return@delete call.respond(
-                            HttpStatusCode.Forbidden,
-                            ErrorResponseDto("NO_SAF_WRITE_GRANT", "SAF persistable write permission not granted")
-                        )
-                    }
-                    val rules = store.getRulesForShare(share.id)
-                    val effectiveRule = policyEngine.resolveEffectiveRule(share, guarded.normalizedPath, rules)
-                    if (!effectiveRule.allowDelete) {
-                        recordAudit(call, shareId, 403, 0L, "DELETE_NOT_ALLOWED")
-                        return@delete call.respond(
-                            HttpStatusCode.Forbidden,
-                            ErrorResponseDto("DELETE_NOT_ALLOWED", "Delete policy is disabled for this path")
-                        )
-                    }
                     if (decision is PolicyDecision.Deny) {
                         recordAudit(call, shareId, decision.httpStatus, 0L, decision.code)
                         return@delete call.respond(
