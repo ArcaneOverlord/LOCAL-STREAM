@@ -88,7 +88,7 @@ class PolicyEngine {
         }
 
         // Check Master Key if applicable
-        if (rule.keyPolicy == KeyPolicy.MASTER_KEY) {
+        if (rule.keyPolicy == KeyPolicy.MASTER_KEY && rule.requiredKeyId == null) {
             val master = auth.masterKeyPlaintext
             if (master != null && constantTimeTextEquals(master, provided)) {
                 return PolicyDecision.Allow(
