@@ -86,28 +86,31 @@ class HostedServerInstrumentationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = LocalStreamStore.getInstance(context)
         val keyId = "instrumentation_key_${System.currentTimeMillis()}"
-        store.upsertKey(
-            ApiKeyEntity(
-                id = keyId,
-                label = "Quota instrumentation",
-                keyHash = "00",
-                saltHex = "00",
-                maxUses = 3,
-                usesCount = 1,
-                isActive = true,
-                createdAtEpochMs = System.currentTimeMillis()
+        try {
+            store.upsertKey(
+                ApiKeyEntity(
+                    id = keyId,
+                    label = "Quota instrumentation",
+                    keyHash = "00",
+                    saltHex = "00",
+                    maxUses = 3,
+                    usesCount = 1,
+                    isActive = true,
+                    createdAtEpochMs = System.currentTimeMillis()
+                )
             )
-        )
-        assertTrue(store.consumeKeyUse(keyId))
-        assertTrue(store.consumeKeyUse(keyId))
-        assertFalse(store.consumeKeyUse(keyId))
-        val saved = store.getActiveKeys().first { it.id == keyId }
-        assertEquals(3, saved.maxUses)
-        assertEquals(3, saved.usesCount)
-        val raw = context.getSharedPreferences("local_stream_store_v1", 0).getString("keys_json", "") ?: ""
-        assertTrue(raw.contains("\"maxUses\":3"))
-        assertTrue(raw.contains("\"usesCount\":3"))
-        store.revokeKey(keyId)
+            assertTrue(store.consumeKeyUse(keyId))
+            assertTrue(store.consumeKeyUse(keyId))
+            assertFalse(store.consumeKeyUse(keyId))
+            val saved = store.getActiveKeys().first { it.id == keyId }
+            assertEquals(3, saved.maxUses)
+            assertEquals(3, saved.usesCount)
+            val raw = context.getSharedPreferences("local_stream_store_v1", 0).getString("keys_json", "") ?: ""
+            assertTrue(raw.contains("\"maxUses\":3"))
+            assertTrue(raw.contains("\"usesCount\":3"))
+        } finally {
+            store.revokeKey(keyId)
+        }
     }
 
     @Test
