@@ -70,7 +70,11 @@ data class TreeItemDto(
 data class TreeResponseDto(
     val shareId: String,
     val alias: String,
-    val items: List<TreeItemDto>
+    val items: List<TreeItemDto>,
+    val totalItems: Int,
+    val nextOffset: Int?,
+    val scanTruncated: Boolean,
+    val truncationReason: String?
 )
 
 @Serializable
@@ -171,6 +175,8 @@ class LocalStreamServer(
                         )
                     }
 
+                    val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                    val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 500) ?: 200
                     val scan = safIndexer.scanTree(Uri.parse(share.treeUri))
                     val rules = store.getRulesForShare(share.id)
                     val activeKeys = store.getActiveKeys()
@@ -178,9 +184,7 @@ class LocalStreamServer(
 
                     val visibleItems = scan.entries.filter { entry ->
                         val effectiveRule = policyEngine.resolveEffectiveRule(share, entry.relativePath, rules)
-                        if (effectiveRule.visibility == Visibility.HIDDEN) {
-                            false
-                        } else {
+                        if (effectiveRule.visibility == Visibility.HIDDEN) false else {
                             policyEngine.evaluate(
                                 share = share,
                                 rawRelativePath = entry.relativePath,
@@ -190,7 +194,8 @@ class LocalStreamServer(
                                 auth = auth
                             ) is PolicyDecision.Allow
                         }
-                    }.map {
+                    }
+                    val pageItems = visibleItems.drop(offset).take(limit).map {
                         TreeItemDto(
                             relativePath = it.relativePath,
                             name = it.displayName,
@@ -200,9 +205,19 @@ class LocalStreamServer(
                             lastModifiedEpochMs = it.lastModifiedEpochMs
                         )
                     }
-
-                    recordAudit(call, shareId, 200, 0L, "ALLOW")
-                    call.respond(TreeResponseDto(share.id, share.alias, visibleItems))
+                    val nextOffset = (offset + pageItems.size).takeIf { it < visibleItems.size }
+                    recordAudit(call, shareId, 200, 0L, if (scan.isTruncated) "ALLOW_SCAN_TRUNCATED" else "ALLOW")
+                    call.respond(
+                        TreeResponseDto(
+                            shareId = share.id,
+                            alias = share.alias,
+                            items = pageItems,
+                            totalItems = visibleItems.size,
+                            nextOffset = nextOffset,
+                            scanTruncated = scan.isTruncated,
+                            truncationReason = scan.truncationReason
+                        )
+                    )
                 }
 
                 get("/api/v1/meta") {
