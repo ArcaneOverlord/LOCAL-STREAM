@@ -668,7 +668,9 @@ class LocalStreamServer(
                     (key.scopeShareId == null || key.scopeShareId == share.id) &&
                     KeyCrypto.verifyToken(providedKey, key.saltHex, key.keyHash)
             }
-            matched?.let { store.incrementKeyUsage(it.id) }
+            if (matched != null && !store.consumeKeyUse(matched.id, now)) {
+                return share to PolicyDecision.Deny(403, "KEY_USE_LIMIT", "Key is expired, revoked, or has reached its use limit")
+            }
         }
         return share to decision
     }
