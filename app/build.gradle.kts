@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     // Enable only if present in your offline CoGo / AndroidIDE repo:
     // alias(libs.plugins.kotlin.serialization)
     // alias(libs.plugins.ksp)
