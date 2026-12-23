@@ -1,0 +1,105 @@
+package com.arcane.localstream.security
+
+import com.arcane.localstream.data.AccessRuleEntity
+import com.arcane.localstream.data.ApiKeyEntity
+import com.arcane.localstream.data.DownloadPolicy
+import com.arcane.localstream.data.KeyPolicy
+import com.arcane.localstream.data.ShareEntity
+import com.arcane.localstream.data.Visibility
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PolicyEngineTest {
+    private val engine = PolicyEngine()
+    private val share = ShareEntity(
+        id = "share_test",
+        alias = "Test",
+        treeUri = "content://provider/tree/root",
+        hasPersistableWrite = true,
+        isEnabled = true,
+        defaultVisibility = Visibility.PUBLIC,
+        defaultKeyPolicy = KeyPolicy.NO_KEY,
+        defaultDownloadPolicy = DownloadPolicy.ALL,
+        createdAtEpochMs = 1L
+    )
+    private val noAuth = AuthContext(providedKey = null, masterKeyPlaintext = null, nowEpochMs = 10_000L)
+
+    private fun rule(
+        path: String,
+        visibility: Visibility = Visibility.PUBLIC,
+        read: Boolean = true,
+        write: Boolean = false,
+        delete: Boolean = false,
+        download: DownloadPolicy = DownloadPolicy.ALL,
+        key: KeyPolicy = KeyPolicy.NO_KEY
+    ) = AccessRuleEntity(
+        id = "rule_$path",
+        shareId = share.id,
+        relativePath = path,
+        visibility = visibility,
+        allowRead = read,
+        allowWrite = write,
+        allowDelete = delete,
+        downloadPolicy = download,
+        keyPolicy = key
+    )
+
+    @Test fun exactRuleOverridesNearestParentAndRoot() {
+        val rules = listOf(
+            rule("", visibility = Visibility.PUBLIC),
+            rule("docs", visibility = Visibility.HIDDEN),
+            rule("docs/public.txt", visibility = Visibility.PUBLIC)
+        )
+        val decision = engine.evaluate(share, "docs/public.txt", RequestedAction.READ_META, rules, emptyList(), noAuth)
+        assertTrue(decision is PolicyDecision.Allow)
+        assertEquals("docs/public.txt", (decision as PolicyDecision.Allow).effectiveRulePath)
+    }
+
+    @Test fun nearestAncestorRuleOverridesShareDefaults() {
+        val rules = listOf(rule("docs", visibility = Visibility.HIDDEN))
+        val decision = engine.evaluate(share, "docs/private.txt", RequestedAction.READ_META, rules, emptyList(), noAuth)
+        assertTrue(decision is PolicyDecision.Deny)
+        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+    }
+
+    @Test fun readAndDownloadGatesAreIndependent() {
+        val noRead = engine.evaluate(share, "a.txt", RequestedAction.READ_META, listOf(rule("", read = false)), emptyList(), noAuth)
+        assertEquals("DENY_READ", (noRead as PolicyDecision.Deny).code)
+
+        val noDownload = engine.evaluate(share, "a.txt", RequestedAction.DOWNLOAD_ATTACHMENT, listOf(rule("", download = DownloadPolicy.STREAM_ONLY)), emptyList(), noAuth)
+        assertEquals("DENY_DOWNLOAD", (noDownload as PolicyDecision.Deny).code)
+    }
+
+    @Test fun publicNoKeyShareStillRequiresAuthenticationForMutation() {
+        val upload = engine.evaluate(share, "new.txt", RequestedAction.UPLOAD_WRITE, listOf(rule("", write = true)), emptyList(), noAuth)
+        val delete = engine.evaluate(share, "old.txt", RequestedAction.DELETE_ITEM, listOf(rule("", delete = true)), emptyList(), noAuth)
+        assertEquals("DENY_AUTH", (upload as PolicyDecision.Deny).code)
+        assertEquals("DENY_AUTH", (delete as PolicyDecision.Deny).code)
+    }
+
+    @Test fun mutationRequiresMatchingWriteOrDeletePermission() {
+        val upload = engine.evaluate(share, "new.txt", RequestedAction.UPLOAD_WRITE, listOf(rule("", write = false)), emptyList(), noAuth)
+        val delete = engine.evaluate(share, "old.txt", RequestedAction.DELETE_ITEM, listOf(rule("", delete = false)), emptyList(), noAuth)
+        assertEquals("DENY_WRITE", (upload as PolicyDecision.Deny).code)
+        assertEquals("DENY_DELETE", (delete as PolicyDecision.Deny).code)
+    }
+
+    @Test fun expiredAndExhaustedKeysAreRejected() {
+        val key = ApiKeyEntity(
+            id = "key1", label = "test", keyHash = "00", saltHex = "00",
+            expiresAtEpochMs = 9_999L, maxUses = 1, usesCount = 1,
+            createdAtEpochMs = 1L
+        )
+        val privateRule = rule("", visibility = Visibility.PRIVATE, key = KeyPolicy.SCOPED_KEY)
+        val decision = engine.evaluate(share, "a.txt", RequestedAction.READ_META, listOf(privateRule), listOf(key),
+            AuthContext("not-a-valid-token", null, nowEpochMs = 10_000L))
+        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+    }
+
+    @Test fun disabledShareIsNotDiscoverable() {
+        val disabled = share.copy(isEnabled = false)
+        val decision = engine.evaluate(disabled, "", RequestedAction.LIST_TREE, emptyList(), emptyList(), noAuth)
+        assertEquals(404, (decision as PolicyDecision.Deny).httpStatus)
+    }
+}
