@@ -52,6 +52,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -418,6 +419,10 @@ class LocalStreamServer(
                         }
                         recordAudit(call, shareId, 201, written, "UPLOAD_OK")
                         call.respond(HttpStatusCode.Created, StatusDto("UPLOADED", "Uploaded $written bytes", guarded.normalizedPath))
+                    } catch (_: TimeoutCancellationException) {
+                        targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
+                        recordAudit(call, shareId, 408, written, "UPLOAD_TIMEOUT")
+                        call.respond(HttpStatusCode.RequestTimeout, ErrorResponseDto("UPLOAD_TIMEOUT", "Upload timed out; incomplete file was removed when possible"))
                     } catch (cancelled: CancellationException) {
                         targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
                         throw cancelled
@@ -425,7 +430,7 @@ class LocalStreamServer(
                         targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
                         recordAudit(call, shareId, 413, written, "UPLOAD_TOO_LARGE")
                         call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponseDto("UPLOAD_TOO_LARGE", "Maximum upload size is 100 MiB"))
-                    } catch (error: Throwable) {
+                    } catch (error: Exception) {
                         targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
                         Log.e("LOCAL_STREAM_SERVER", "Upload failed for share=$shareId", error)
                         recordAudit(call, shareId, 500, written, "UPLOAD_FAILED")
