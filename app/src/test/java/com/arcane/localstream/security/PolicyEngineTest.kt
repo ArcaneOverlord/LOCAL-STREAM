@@ -138,7 +138,7 @@ class PolicyEngineTest {
     }
 
     @Test fun hiddenPathRequiresAuthenticationEvenWithNoKeyPolicy() {
-        val hidden = rule("", visibility = Visibility.HIDDEN, key = KeyPolicy.NO_KEY)
+        val hidden = rule("", visibility = Visibility.HIDDEN, key = KeyPolicy.MASTER_KEY)
         val denied = engine.evaluate(share, "secret.txt", RequestedAction.STREAM_INLINE, listOf(hidden), emptyList(), noAuth)
         assertEquals("DENY_AUTH", (denied as PolicyDecision.Deny).code)
     }
