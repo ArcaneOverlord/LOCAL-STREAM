@@ -28,7 +28,7 @@ Gradle wrapper distribution is defined in gradle/wrapper/gradle-wrapper.properti
 | Material 3 | 1.0.0 | UI components |
 | Collection KTX | 1.4.2 | Collection utilities |
 | Coroutines Android | 1.9.0 | Async work |
-| Kotlinx Serialization JSON | 1.7.3 | JSON support |
+| Kotlinx Serialization JSON | 1.7.3 | Ktor JSON serialization runtime; compiler plugin matches Kotlin 2.3.21 |
 | Ktor Server Core / CIO | 3.0.3 | Embedded HTTP server |
 | Ktor Partial Content | 3.0.3 | HTTP Range |
 | Ktor Auto Head Response | 3.0.3 | HEAD support |
