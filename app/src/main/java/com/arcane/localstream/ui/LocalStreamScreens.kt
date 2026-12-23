@@ -606,6 +606,8 @@ private fun SharesRulesTab(
         }
 
         items(shares, key = { it.id }) { share ->
+            val rootRule = rules.firstOrNull { it.shareId == share.id && it.relativePath.isEmpty() }
+            val currentDownloadPolicy = rootRule?.downloadPolicy ?: share.defaultDownloadPolicy
             Surface(
                 color = ObsidianTokens.SurfaceContainerLow,
                 shape = RoundedCornerShape(8.dp),
@@ -642,6 +644,38 @@ private fun SharesRulesTab(
                         }
                         IconButton(onClick = { onCopyShareId(share.id) }) {
                             Text("COPY", style = MaterialTheme.typography.labelSmall, color = ObsidianTokens.Secondary)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("File downloads", style = MaterialTheme.typography.labelMedium, color = ObsidianTokens.OnSurfaceVariant)
+                            Text(
+                                if (currentDownloadPolicy == DownloadPolicy.ALL) "Enabled · recipients can save files" else "Stream only · downloads blocked",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (currentDownloadPolicy == DownloadPolicy.ALL) ObsidianTokens.Primary else ObsidianTokens.OnSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            val baseRule = rootRule ?: AccessRuleEntity(
+                                id = "rule_${UUID.randomUUID().toString().take(8)}",
+                                shareId = share.id,
+                                relativePath = "",
+                                visibility = share.defaultVisibility,
+                                allowRead = true,
+                                allowWrite = false,
+                                allowDelete = false,
+                                downloadPolicy = currentDownloadPolicy,
+                                keyPolicy = share.defaultKeyPolicy
+                            )
+                            onSaveRule(baseRule.copy(
+                                downloadPolicy = if (currentDownloadPolicy == DownloadPolicy.ALL) DownloadPolicy.STREAM_ONLY else DownloadPolicy.ALL
+                            ))
+                        }) {
+                            Text(if (currentDownloadPolicy == DownloadPolicy.ALL) "Disable" else "Enable")
                         }
                     }
                     OutlinedButton(
