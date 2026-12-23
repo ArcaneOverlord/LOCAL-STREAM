@@ -69,7 +69,8 @@ class PolicyEngine {
                 RequestedAction.UPLOAD_WRITE,
                 RequestedAction.DELETE_ITEM
             ) || rule.keyPolicy != KeyPolicy.NO_KEY
-            Visibility.PRIVATE, Visibility.HIDDEN -> rule.keyPolicy != KeyPolicy.NO_KEY
+            Visibility.PRIVATE -> rule.keyPolicy != KeyPolicy.NO_KEY
+            Visibility.HIDDEN -> true
         }
 
         if (!requiresAuth) {
