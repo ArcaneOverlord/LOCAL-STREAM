@@ -150,10 +150,21 @@ class LocalStreamServer(
 
             routing {
                 get("/") {
+                    call.response.header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+                    call.response.header("X-Content-Type-Options", "nosniff")
+                    call.response.header("Referrer-Policy", "no-referrer")
                     call.respondText(
                         contentType = ContentType.Text.Html,
                         text = buildHostedWebUiHtml()
                     )
+                }
+
+                get("/app.js") {
+                    call.respondText(contentType = ContentType.Application.JavaScript, text = buildHostedWebUiScript())
+                }
+
+                get("/app.css") {
+                    call.respondText(contentType = ContentType.Text.CSS, text = buildHostedWebUiCss())
                 }
 
                 get("/api/v1/tree") {
@@ -759,72 +770,12 @@ class LocalStreamServer(
         }
     }
 
-    private fun buildHostedWebUiHtml(): String = """
-        <!doctype html>
-        <html lang="en">
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width,initial-scale=1" />
-          <title>Local Stream</title>
-          <style>
-            :root{--bg:#111317;--low:#1A1C20;--lowest:#0C0E12;--line:#424936;--fg:#E2E2E8;--muted:#C2CAB0;--lime:#CCFF80;--sky:#7BD0FF;--warn:#FFB4AB;}
-            *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;}
-            header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--lowest);border-bottom:1px solid var(--line);}
-            .brand{display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px;}
-            .ip{font-family:ui-monospace,monospace;font-size:12px;color:var(--sky);background:var(--low);border:1px solid var(--line);padding:4px 8px;border-radius:6px;}
-            main{max-width:1120px;margin:20px auto;padding:0 16px;display:grid;gap:16px;}
-            .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
-            input,button{font:inherit;border-radius:8px;border:1px solid var(--line);}
-            input{background:var(--lowest);color:var(--fg);padding:8px 12px;min-width:220px;}
-            button{background:var(--low);color:var(--fg);padding:8px 12px;cursor:pointer;}
-            button.primary{background:var(--lime);color:#213600;border-color:var(--lime);font-weight:600;}
-            .panel{background:var(--low);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
-            table{width:100%;border-collapse:collapse;}
-            th,td{padding:10px 14px;border-bottom:1px solid rgba(66,73,54,.5);text-align:left;font-size:14px;overflow-wrap:anywhere;}
-            th{font-size:12px;color:var(--muted);background:var(--lowest);}
-            .mono{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);}
-            .help{color:var(--muted);font-size:13px;line-height:1.5;background:var(--low);border:1px solid var(--line);border-radius:10px;padding:12px;}
-            .warning{color:var(--warn);font-size:12px;line-height:1.5}
-            a{color:var(--sky);text-decoration:none;margin-right:10px;}
-            #load-more[hidden]{display:none}
-          </style>
-        </head>
-        <body>
-          <header>
-            <div class="brand">Local Stream <span class="ip" id="host-ip"></span></div>
-            <div class="bar">
-              <input id="share-id" aria-label="Share ID" placeholder="Share ID (share_...)" />
-              <input id="api-key" aria-label="Access key" type="password" autocomplete="off" placeholder="Access key" />
-              <button class="primary" onclick="loadTree()">Load Tree</button>
-              <button onclick="openBundle()">Bundle</button>
-            </div>
-          </header>
-          <main>
-            <section class="help">
-              <strong>How to open a share</strong><br />
-              In the Android app, open <strong>Shares</strong>, add a folder, then copy its Share ID into this page.
-              Shares are private and require a key by default. Open <strong>Keys → Master key</strong> in the app
-              and use that key here, unless you configured another access policy.
-              The access key is sent to this local server. Do not use this page over an untrusted network:
-              HTTP does not encrypt credentials or file contents.
-            </section>
-            <div class="bar">
-              <input id="filter" placeholder="Filter files..." oninput="renderRows()" />
-              <span class="mono" id="status" role="status" aria-live="polite">Enter a Share ID to begin.</span>
-            </div>
-            <div class="panel">
-              <table>
-                <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Actions</th></tr></thead>
-                <tbody id="rows"></tbody>
-              </table>
-            </div>
-            <div class="bar">
-              <button id="load-more" onclick="loadMore()" hidden>Load more</button>
-              <span class="warning" id="scan-warning"></span>
-            </div>
-          </main>
-          <script>
+    private fun buildHostedWebUiScript(): String = """
             document.getElementById('host-ip').textContent = location.host;
+            document.getElementById('load-tree').addEventListener('click', loadTree);
+            document.getElementById('open-bundle').addEventListener('click', openBundle);
+            document.getElementById('load-more').addEventListener('click', loadMore);
+            document.getElementById('filter').addEventListener('input', renderRows);
             let currentItems = [];
             let currentShare = '';
             let nextOffset = null;
@@ -962,7 +913,77 @@ class LocalStreamServer(
                 status.textContent = 'Bundle request failed. Check the server connection and try again.';
               }
             }
-          </script>
+    """.trimIndent()
+
+    private fun buildHostedWebUiCss(): String = """
+            :root{--bg:#111317;--low:#1A1C20;--lowest:#0C0E12;--line:#424936;--fg:#E2E2E8;--muted:#C2CAB0;--lime:#CCFF80;--sky:#7BD0FF;--warn:#FFB4AB;}
+            *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;}
+            header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--lowest);border-bottom:1px solid var(--line);}
+            .brand{display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px;}
+            .ip{font-family:ui-monospace,monospace;font-size:12px;color:var(--sky);background:var(--low);border:1px solid var(--line);padding:4px 8px;border-radius:6px;}
+            main{max-width:1120px;margin:20px auto;padding:0 16px;display:grid;gap:16px;}
+            .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
+            input,button{font:inherit;border-radius:8px;border:1px solid var(--line);}
+            input{background:var(--lowest);color:var(--fg);padding:8px 12px;min-width:220px;}
+            button{background:var(--low);color:var(--fg);padding:8px 12px;cursor:pointer;}
+            button.primary{background:var(--lime);color:#213600;border-color:var(--lime);font-weight:600;}
+            .panel{background:var(--low);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+            table{width:100%;border-collapse:collapse;}
+            th,td{padding:10px 14px;border-bottom:1px solid rgba(66,73,54,.5);text-align:left;font-size:14px;overflow-wrap:anywhere;}
+            th{font-size:12px;color:var(--muted);background:var(--lowest);}
+            .mono{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);}
+            .help{color:var(--muted);font-size:13px;line-height:1.5;background:var(--low);border:1px solid var(--line);border-radius:10px;padding:12px;}
+            .warning{color:var(--warn);font-size:12px;line-height:1.5}
+            a{color:var(--sky);text-decoration:none;margin-right:10px;}
+            #load-more[hidden]{display:none}
+    """.trimIndent()
+
+    private fun buildHostedWebUiHtml(): String = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width,initial-scale=1" />
+          <title>Local Stream</title>
+          <link rel="stylesheet" href="/app.css" />
+
+        </head>
+        <body>
+          <header>
+            <div class="brand">Local Stream <span class="ip" id="host-ip"></span></div>
+            <div class="bar">
+              <input id="share-id" aria-label="Share ID" placeholder="Share ID (share_...)" />
+              <input id="api-key" aria-label="Access key" type="password" autocomplete="off" placeholder="Access key" />
+              <button id="load-tree" class="primary" type="button">Load Tree</button>
+              <button id="open-bundle" type="button">Bundle</button>
+            </div>
+          </header>
+          <main>
+            <section class="help">
+              <strong>How to open a share</strong><br />
+              In the Android app, open <strong>Shares</strong>, add a folder, then copy its Share ID into this page.
+              Shares are private and require a key by default. Open <strong>Keys → Master key</strong> in the app
+              and use that key here, unless you configured another access policy.
+              The access key is sent to this local server. Do not use this page over an untrusted network:
+              HTTP does not encrypt credentials or file contents.
+            </section>
+            <div class="bar">
+              <input id="filter" placeholder="Filter files..." />
+              <span class="mono" id="status" role="status" aria-live="polite">Enter a Share ID to begin.</span>
+            </div>
+            <div class="panel">
+              <table>
+                <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Actions</th></tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div class="bar">
+              <button id="load-more" type="button" hidden>Load more</button>
+              <span class="warning" id="scan-warning"></span>
+            </div>
+          </main>
+          <script src="/app.js" defer></script>
+
         </body>
         </html>
     """.trimIndent()
