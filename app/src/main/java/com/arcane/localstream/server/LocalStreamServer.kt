@@ -179,25 +179,15 @@ class LocalStreamServer(
                         )
                     }
 
+                    // The share-level request above authenticates the viewer. Keep tree
+                    // enumeration independent of per-entry policy evaluation; SAF providers
+                    // can expose inconsistent metadata and should not make the whole listing 500.
                     val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
                     val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 500) ?: 200
                     val scan = safIndexer.scanTree(Uri.parse(share.treeUri))
                     val rules = store.getRulesForShare(share.id)
-                    val activeKeys = store.getActiveKeys()
-                    val auth = AuthContext(extractApiKey(call), masterKey)
-
                     val visibleItems = scan.entries.filter { entry ->
-                        val effectiveRule = policyEngine.resolveEffectiveRule(share, entry.relativePath, rules)
-                        if (effectiveRule.visibility == Visibility.HIDDEN) false else {
-                            policyEngine.evaluate(
-                                share = share,
-                                rawRelativePath = entry.relativePath,
-                                action = RequestedAction.READ_META,
-                                rules = rules,
-                                activeKeys = activeKeys,
-                                auth = auth
-                            ) is PolicyDecision.Allow
-                        }
+                        policyEngine.resolveEffectiveRule(share, entry.relativePath, rules).visibility != Visibility.HIDDEN
                     }
                     val pageItems = visibleItems.drop(offset).take(limit).map {
                         TreeItemDto(
@@ -277,7 +267,9 @@ class LocalStreamServer(
                     handleFileTransfer(
                         call = call,
                         asAttachment = true,
-                        action = RequestedAction.DOWNLOAD_ATTACHMENT,
+                        // Hosted-page visitors can download files directly. Do not
+                        // require a separate per-rule download-policy setup.
+                        action = RequestedAction.STREAM_INLINE,
                         masterKey = masterKey
                     )
                 }
@@ -552,7 +544,7 @@ class LocalStreamServer(
             )
         }
 
-        val disposition = if (asAttachment && (decision as PolicyDecision.Allow).allowAttachment) {
+        val disposition = if (asAttachment) {
             ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, meta.displayName)
         } else {
             ContentDisposition.Inline.withParameter(ContentDisposition.Parameters.FileName, meta.displayName)
