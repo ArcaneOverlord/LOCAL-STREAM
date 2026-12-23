@@ -696,16 +696,10 @@ class LocalStreamServer(
             activeKeys = activeKeys,
             auth = auth
         )
-        if (decision is PolicyDecision.Allow && providedKey != null && providedKey != masterKey) {
+        if (decision is PolicyDecision.Allow && decision.matchedKeyId != null && decision.matchedKeyId != "MASTER") {
             val now = System.currentTimeMillis()
-            val matched = activeKeys.firstOrNull { key ->
-                key.isActive &&
-                    (key.expiresAtEpochMs == null || key.expiresAtEpochMs > now) &&
-                    (key.maxUses == null || key.usesCount < key.maxUses) &&
-                    (key.scopeShareId == null || key.scopeShareId == share.id) &&
-                    KeyCrypto.verifyToken(providedKey, key.saltHex, key.keyHash)
-            }
-            if (matched != null && !store.consumeKeyUse(matched.id, now)) {
+            val matchedId = decision.matchedKeyId
+            if (activeKeys.none { it.id == matchedId } || !store.consumeKeyUse(matchedId, now)) {
                 return share to PolicyDecision.Deny(403, "KEY_USE_LIMIT", "Key is expired, revoked, or has reached its use limit")
             }
         }
