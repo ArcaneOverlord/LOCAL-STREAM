@@ -8,10 +8,10 @@ The hosted page is served by the Android app itself at the server's LAN address 
 2. Open **Shares** and choose **Add folder**. Select a folder in Android's system folder picker.
 3. Find the new share card and use **Copy share ID**.
 4. Open the server address in a browser on the same reachable network and paste the ID into **Share ID**.
-5. Open **Keys** in the app and copy the **Master key (Keystore-backed)**.
-6. Paste the master key into **Access key**, then choose **Load Tree**.
+5. On the share card, tap **Create 24h key**. The app opens **Keys** and shows a one-time, share-scoped key. Copy that key and give it only to the intended recipient. The Master key also works, but it grants access to every share that uses master-key authentication.
+6. Paste the share-scoped key into **Access key**, then choose **Load Tree**.
 
-New shares are created with **PRIVATE** visibility, **MASTER_KEY** authentication and **STREAM_ONLY** download policy. The key field is therefore not optional for a default share. It is only optional if the share's policy has deliberately been changed to allow unauthenticated access.
+New shares are created with **PRIVATE** visibility, **MASTER_KEY** authentication and **ALL** download policy. They remain private: a valid access key is still required. Existing shares keep their saved policy; use **Shares → File downloads → Enable** or **Edit root rule → Download → ALL** to allow attachments.
 
 ## What the page displays
 
@@ -19,7 +19,7 @@ New shares are created with **PRIVATE** visibility, **MASTER_KEY** authenticatio
 - The listing is paginated: 200 entries per request by default; the server accepts a maximum page size of 500.
 - **Load more** requests the next page.
 - **Stream** opens a file inline where the browser supports its media type.
-- **Download** requests the file as an attachment, subject to the share's download policy.
+- **Download** requests the file as an attachment, subject to the share's download policy. New shares allow downloads; existing shares can be enabled from their card in the Android app.
 - **Bundle** requests a plain-text listing of the share; it does not create a ZIP archive.
 
 The SAF scan is deliberately bounded to depth 32, 5,000 entries, 100 GiB of aggregate provider-reported file sizes and 15 seconds. If a limit is reached, the page labels the listing as partial and identifies the limit. Split very large folder trees into smaller shares when needed.
@@ -37,3 +37,13 @@ The current browser UI also places the access key in query parameters for tree, 
 - **Empty listing:** confirm the selected folder contains files and that the share is enabled.
 - **Partial listing:** the SAF scan hit a safety limit; create smaller shares.
 - **Page cannot connect:** confirm the server is running, use the LAN address shown in the app, and check that both devices can reach each other on the local network.
+
+
+## Sharing downloads with another person
+
+1. In **Shares**, make sure **File downloads** says **Enabled**. Tap **Enable** if it says stream only.
+2. Tap **Create 24h key**. The generated key is scoped to that share and expires after 24 hours; copy it from the Keys screen immediately.
+3. Send the recipient the server URL, Share ID and scoped key using a private channel. They enter the Share ID and key in the hosted page, then use **Download** beside a file.
+4. Keep the Android server running and ensure the recipient can reach the phone on the same trusted LAN. The current server is LAN-only in normal use; this is not a public cloud link.
+
+Do not send the Master key when a share-scoped key is sufficient. Because the server currently uses HTTP, do not send keys or files over an untrusted network.
