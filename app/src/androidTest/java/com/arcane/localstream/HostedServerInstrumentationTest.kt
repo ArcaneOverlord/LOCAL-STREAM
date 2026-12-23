@@ -127,18 +127,7 @@ class HostedServerInstrumentationTest {
             assertEquals(401, queryCredential.first)
         } finally {
             server.stop()
-            store.upsertShare(
-                ShareEntity(
-                    id = shareId,
-                    alias = "Instrumentation private share",
-                    treeUri = "content://com.example.provider/tree/root",
-                    isEnabled = false,
-                    defaultVisibility = Visibility.PRIVATE,
-                    defaultKeyPolicy = KeyPolicy.MASTER_KEY,
-                    defaultDownloadPolicy = DownloadPolicy.ALL,
-                    createdAtEpochMs = createdAt
-                )
-            )
+            store.deleteShare(shareId)
         }
     }
 }
