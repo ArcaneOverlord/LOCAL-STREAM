@@ -76,7 +76,7 @@ class PolicyEngineTest {
         val decision = engine.evaluate(
             share, "private.txt", RequestedAction.READ_META, listOf(privateNoKey), emptyList(), noAuth
         )
-        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+        assertEquals("INVALID_KEY_POLICY", (decision as PolicyDecision.Deny).code)
     }
 
     @Test fun publicNoKeyShareStillRequiresAuthenticationForMutation() {
