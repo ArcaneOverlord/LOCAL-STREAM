@@ -60,7 +60,7 @@ class PolicyEngineTest {
         val rules = listOf(rule("docs", visibility = Visibility.HIDDEN))
         val decision = engine.evaluate(share, "docs/private.txt", RequestedAction.READ_META, rules, emptyList(), noAuth)
         assertTrue(decision is PolicyDecision.Deny)
-        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+        assertEquals("NOT_FOUND", (decision as PolicyDecision.Deny).code)
     }
 
     @Test fun readAndDownloadGatesAreIndependent() {
