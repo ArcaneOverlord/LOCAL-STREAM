@@ -2,6 +2,7 @@ package com.arcane.localstream.server
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import android.provider.DocumentsContract
 import com.arcane.localstream.data.AuditLogEntity
 import com.arcane.localstream.data.LocalStreamStore
@@ -142,10 +143,13 @@ class LocalStreamServer(
             }
             install(StatusPages) {
                 exception<Throwable> { call, cause ->
-                    call.respond(
-                        HttpStatusCode.InternalServerError,
-                        ErrorResponseDto("INTERNAL_ERROR", cause.message ?: "Unexpected server error")
-                    )
+                    Log.e("LOCAL_STREAM_SERVER", "Unhandled request failure: ${call.request.local.method.value} ${call.request.local.uri}", cause)
+                    if (!call.response.isCommitted) {
+                        call.respond(
+                            HttpStatusCode.InternalServerError,
+                            ErrorResponseDto("INTERNAL_ERROR", cause.message ?: "Unexpected server error")
+                        )
+                    }
                 }
             }
 
