@@ -32,7 +32,7 @@ data class ShareEntity(
 )
 
 data class AccessRuleEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val shareId: String,
     val relativePath: String, // "" for root, "folder/sub", "folder/file.mp4"
     val visibility: Visibility = Visibility.PRIVATE,
