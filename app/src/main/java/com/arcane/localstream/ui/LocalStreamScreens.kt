@@ -216,7 +216,8 @@ fun LocalStreamApp(
                     onSelectShare = viewModel::loadRulesForShare,
                     onToggleShare = viewModel::toggleShareEnabled,
                     onSaveRule = viewModel::saveRule,
-                    onCopyShareId = { clipboard.setText(AnnotatedString(it)) }
+                    onCopyShareId = { clipboard.setText(AnnotatedString(it)) },
+                    onCreateShareKey = { share -> viewModel.createScopedKey("Share: ${share.alias}", share.id, 24L); viewModel.selectTab(AppTab.KEYS) }
                 )
                 AppTab.KEYS -> KeysManagerTab(
                     state = state,
@@ -568,7 +569,8 @@ private fun SharesRulesTab(
     onSelectShare: (String) -> Unit,
     onToggleShare: (ShareEntity) -> Unit,
     onSaveRule: (AccessRuleEntity) -> Unit,
-    onCopyShareId: (String) -> Unit
+    onCopyShareId: (String) -> Unit,
+    onCreateShareKey: (ShareEntity) -> Unit
 ) {
     var activeShare by remember { mutableStateOf<ShareEntity?>(null) }
 
@@ -678,13 +680,26 @@ private fun SharesRulesTab(
                             Text(if (currentDownloadPolicy == DownloadPolicy.ALL) "Disable" else "Enable")
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            onSelectShare(share.id)
-                            activeShare = share
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Edit root rule")
+                        OutlinedButton(
+                            onClick = {
+                                onSelectShare(share.id)
+                                activeShare = share
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Edit root rule")
+                        }
+                        OutlinedButton(
+                            onClick = { onCreateShareKey(share) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Create 24h key")
+                        }
                     }
                 }
             }
