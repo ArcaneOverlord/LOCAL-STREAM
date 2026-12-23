@@ -1,0 +1,113 @@
+package com.arcane.localstream
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.arcane.localstream.data.LocalStreamStore
+import com.arcane.localstream.data.ShareEntity
+import com.arcane.localstream.data.Visibility
+import com.arcane.localstream.data.KeyPolicy
+import com.arcane.localstream.data.DownloadPolicy
+import com.arcane.localstream.server.LocalStreamServer
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.HttpURLConnection
+import java.net.ServerSocket
+import java.net.URL
+
+@RunWith(AndroidJUnit4::class)
+class HostedServerInstrumentationTest {
+    private fun request(port: Int, path: String): Pair<Int, String> {
+        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        connection.connectTimeout = 3_000
+        connection.readTimeout = 3_000
+        connection.requestMethod = "GET"
+        return try {
+            val status = connection.responseCode
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            status to (stream?.bufferedReader()?.use { it.readText() } ?: "")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun freePort(): Int = ServerSocket(0).use { it.localPort }
+
+    @Test
+    fun hostedPageServesBrowserAndDownloadControls() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val server = LocalStreamServer(context, LocalStreamStore.getInstance(context))
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var result: Pair<Int, String>? = null
+            for (attempt in 0 until 20) {
+                try {
+                    result = request(port, "/")
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertEquals(200, result?.first)
+            assertTrue(result!!.second.contains("Load Tree"))
+            assertTrue(result!!.second.contains("Download"))
+            assertTrue(result!!.second.contains("Authorization"))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun hostedTreeRejectsMissingCredentialsWithoutLeakingShareData() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val shareId = "instrumentation_\${System.currentTimeMillis()}"
+        val store = LocalStreamStore.getInstance(context)
+        val createdAt = System.currentTimeMillis()
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = "Instrumentation private share",
+                treeUri = "content://com.example.provider/tree/root",
+                defaultVisibility = Visibility.PRIVATE,
+                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                defaultDownloadPolicy = DownloadPolicy.ALL,
+                createdAtEpochMs = createdAt
+            )
+        )
+        val server = LocalStreamServer(context, store)
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var result: Pair<Int, String>? = null
+            for (attempt in 0 until 20) {
+                try {
+                    result = request(port, "/api/v1/tree?shareId=$shareId")
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertEquals(401, result?.first)
+            assertTrue(result!!.second.contains("DENY_AUTH"))
+            val queryCredential = request(port, "/api/v1/tree?shareId=$shareId&key=not-a-valid-key")
+            assertEquals(401, queryCredential.first)
+        } finally {
+            server.stop()
+            store.upsertShare(
+                ShareEntity(
+                    id = shareId,
+                    alias = "Instrumentation private share",
+                    treeUri = "content://com.example.provider/tree/root",
+                    isEnabled = false,
+                    defaultVisibility = Visibility.PRIVATE,
+                    defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                    defaultDownloadPolicy = DownloadPolicy.ALL,
+                    createdAtEpochMs = createdAt
+                )
+            )
+        }
+    }
+}
