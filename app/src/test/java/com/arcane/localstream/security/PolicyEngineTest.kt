@@ -69,6 +69,8 @@ class PolicyEngineTest {
 
         val noDownload = engine.evaluate(share, "a.txt", RequestedAction.DOWNLOAD_ATTACHMENT, listOf(rule("", download = DownloadPolicy.STREAM_ONLY)), emptyList(), noAuth)
         assertEquals("DENY_DOWNLOAD", (noDownload as PolicyDecision.Deny).code)
+        val unimplementedSelected = engine.evaluate(share, "a.txt", RequestedAction.DOWNLOAD_ATTACHMENT, listOf(rule("", download = DownloadPolicy.SELECTED)), emptyList(), noAuth)
+        assertEquals("DENY_DOWNLOAD", (unimplementedSelected as PolicyDecision.Deny).code)
     }
 
     @Test fun privateShareCannotDisableAuthenticationWithNoKeyPolicy() {
