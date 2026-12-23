@@ -46,9 +46,11 @@ class LocalStreamStore private constructor(context: Context) {
         _keys.value.filter { it.isActive }
 
     suspend fun upsertKey(key: ApiKeyEntity) {
-        val updated = listOf(key) + _keys.value.filterNot { it.id == key.id }
-        _keys.value = updated
-        saveKeys(updated)
+        synchronized(keyMutationLock) {
+            val updated = listOf(key) + _keys.value.filterNot { it.id == key.id }
+            _keys.value = updated
+            saveKeys(updated)
+        }
     }
 
     suspend fun consumeKeyUse(keyId: String, nowEpochMs: Long = System.currentTimeMillis()): Boolean =
@@ -66,9 +68,11 @@ class LocalStreamStore private constructor(context: Context) {
         }
 
     suspend fun revokeKey(keyId: String) {
-        val updated = _keys.value.filterNot { it.id == keyId }
-        _keys.value = updated
-        saveKeys(updated)
+        synchronized(keyMutationLock) {
+            val updated = _keys.value.filterNot { it.id == keyId }
+            _keys.value = updated
+            saveKeys(updated)
+        }
     }
 
     suspend fun insertLog(log: AuditLogEntity) {
