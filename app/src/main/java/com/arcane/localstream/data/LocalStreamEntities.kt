@@ -45,7 +45,7 @@ data class AccessRuleEntity(
 )
 
 data class ApiKeyEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val label: String,
     val keyHash: String, // SHA-256 hex digest of salted token (never store raw token in DB)
     val saltHex: String,
