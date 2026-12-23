@@ -1,10 +1,5 @@
 package com.arcane.localstream.data
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
-
 enum class Visibility {
     PUBLIC,
     PRIVATE,
@@ -24,9 +19,8 @@ enum class KeyPolicy {
     SCOPED_KEY
 }
 
-@Entity(tableName = "shares")
 data class ShareEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val alias: String,
     val treeUri: String,
     val hasPersistableWrite: Boolean = false,
@@ -37,18 +31,6 @@ data class ShareEntity(
     val createdAtEpochMs: Long
 )
 
-@Entity(
-    tableName = "access_rules",
-    foreignKeys = [
-        ForeignKey(
-            entity = ShareEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["shareId"],
-            onDelete = ForeignKey.CASCADE
-        )
-    ],
-    indices = [Index("shareId"), Index(value = ["shareId", "relativePath"], unique = true)]
-)
 data class AccessRuleEntity(
     @PrimaryKey val id: String,
     val shareId: String,
@@ -62,10 +44,6 @@ data class AccessRuleEntity(
     val requiredKeyId: String? = null
 )
 
-@Entity(
-    tableName = "api_keys",
-    indices = [Index("keyHash", unique = true)]
-)
 data class ApiKeyEntity(
     @PrimaryKey val id: String,
     val label: String,
@@ -79,12 +57,8 @@ data class ApiKeyEntity(
     val createdAtEpochMs: Long
 )
 
-@Entity(
-    tableName = "audit_logs",
-    indices = [Index("timestampEpochMs"), Index("shareId")]
-)
 data class AuditLogEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val id: Long = 0,
     val timestampEpochMs: Long,
     val shareId: String?,
     val clientIp: String,
