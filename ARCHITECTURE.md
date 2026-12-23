@@ -9,8 +9,7 @@ flowchart TB
   User --> UI[Compose UI]
   UI <--> VM[LocalStreamViewModel]
   VM --> Store[LocalStreamStore]
-  Store --> Room[(Room DAO / DB)]
-  Store --> Prefs[(SharedPreferences JSON fallback)]
+  Store --> Prefs[(SharedPreferences JSON)]
   VM --> Service[LocalStreamService]
   Service --> Server[LocalStreamServer / Ktor CIO]
   Server --> Guard[PathGuard]
@@ -35,7 +34,7 @@ flowchart TB
 - HTTP: LocalStreamServer configures Ktor routes, request parsing, CORS/HEAD/Range behavior, auth/policy, SAF stream access and audit.
 - Security: PathGuard rejects unsafe relative paths; PolicyEngine resolves inherited access; KeyCrypto manages token hashing and master-key protection.
 - SAF adapter: SafIndexer enumerates provider documents; SafStreamSource opens content streams.
-- Persistence: LocalStreamStore abstracts Room and SharedPreferences fallback for shares, rules, keys and audit events.
+- Persistence: LocalStreamStore stores shares, rules, keys and audit events in SharedPreferences JSON.
 
 ## Request flow
 ~~~mermaid
