@@ -672,6 +672,7 @@ private fun SharesRulesTab(
         var visibility by remember(existingRoot.id) { mutableStateOf(existingRoot.visibility) }
         var downloadPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.downloadPolicy) }
         var keyPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.keyPolicy) }
+        var requiredKeyId by remember(existingRoot.id) { mutableStateOf(existingRoot.requiredKeyId.orEmpty()) }
         var allowWrite by remember(existingRoot.id) { mutableStateOf(existingRoot.allowWrite) }
 
         AlertDialog(
@@ -692,6 +693,19 @@ private fun SharesRulesTab(
                             FilterChip(selected = downloadPolicy == dp, onClick = { downloadPolicy = dp }, label = { Text(dp.name) })
                         }
                     }
+                    Text("Key policy: ${keyPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        KeyPolicy.values().forEach { policy ->
+                            FilterChip(selected = keyPolicy == policy, onClick = { keyPolicy = policy }, label = { Text(policy.name) })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = requiredKeyId,
+                        onValueChange = { requiredKeyId = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Required key ID (optional)") },
+                        singleLine = true
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -709,6 +723,7 @@ private fun SharesRulesTab(
                             visibility = visibility,
                             downloadPolicy = downloadPolicy,
                             keyPolicy = keyPolicy,
+                            requiredKeyId = requiredKeyId.trim().ifBlank { null },
                             allowWrite = allowWrite && share.hasPersistableWrite
                         )
                     )
