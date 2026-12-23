@@ -36,6 +36,16 @@ class LocalStreamStore private constructor(context: Context) {
     suspend fun getRulesForShare(shareId: String): List<AccessRuleEntity> =
         _rules.value.filter { it.shareId == shareId }
 
+    suspend fun deleteShare(shareId: String) {
+        val updatedShares = _shares.value.filterNot { it.id == shareId }
+        val updatedRules = _rules.value.filterNot { it.shareId == shareId }
+        _shares.value = updatedShares
+        _rules.value = updatedRules
+        saveShares(updatedShares)
+        saveRules(updatedRules)
+    }
+
+
     suspend fun upsertRule(rule: AccessRuleEntity) {
         val updated = _rules.value.filterNot { it.id == rule.id } + rule
         _rules.value = updated
