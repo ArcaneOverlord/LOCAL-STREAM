@@ -19,5 +19,7 @@ data class SafScanResult(
     val totalFiles: Int,
     val totalDirectories: Int,
     val totalBytes: Long,
-    val durationMs: Long
+    val durationMs: Long,
+    val isTruncated: Boolean = false,
+    val truncationReason: String? = null
 )
