@@ -56,7 +56,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _tab = MutableStateFlow(AppTab.SERVER)
     private val _port = MutableStateFlow(LocalStreamService.DEFAULT_PORT)
-    private val _autoStopLabel = MutableStateFlow(settingsPrefs.getString("auto_stop_label", "Auto-stop 1h") ?: "Auto-stop 1h")
+    private val _autoStopLabel = MutableStateFlow((settingsPrefs.getString("auto_stop_label", "Auto-stop 1h") ?: "Auto-stop 1h").takeIf { it in AUTO_STOP_OPTIONS } ?: "Auto-stop 1h")
     private val _lastGeneratedKey = MutableStateFlow<String?>(null)
     private val _masterKey = MutableStateFlow<String?>(null)
     private val _showQrSheet = MutableStateFlow(false)
