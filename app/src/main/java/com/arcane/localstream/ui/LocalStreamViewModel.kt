@@ -214,7 +214,8 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         val saltHex = KeyCrypto.generateSaltHex()
         val hashHex = KeyCrypto.hashToken(rawToken, saltHex)
         val now = System.currentTimeMillis()
-        val expiresAt = ttlHours?.let { now + it * 3_600_000L }
+        val safeTtlHours = ttlHours?.coerceIn(1L, 24L * 365L * 10L)
+        val expiresAt = safeTtlHours?.let { now + it * 3_600_000L }
 
         val entity = ApiKeyEntity(
             id = "key_${UUID.randomUUID().toString().take(8)}",
@@ -229,6 +230,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         )
 
         viewModelScope.launch {
+            if (scopeShareId != null && store.getShare(scopeShareId) == null) return@launch
             store.upsertKey(entity)
             _lastGeneratedKey.value = rawToken
         }
