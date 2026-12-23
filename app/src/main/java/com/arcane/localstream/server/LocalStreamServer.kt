@@ -753,8 +753,8 @@ class LocalStreamServer(
             <section class="help">
               <strong>How to open a share</strong><br />
               In the Android app, open <strong>Shares</strong>, add a folder, then copy its Share ID into this page.
-              Shares are private and require a key by default. Open <strong>Keys → Master key</strong> in the app
-              and use that key here, unless you configured another access policy.
+              Shares are private and require a key. In the Android app, tap <strong>Create 24h key</strong>
+              on the share card and copy the one-time share-scoped key from <strong>Keys</strong>.
               The access key is sent to this local server. Do not use this page over an untrusted network:
               HTTP does not encrypt credentials or file contents.
             </section>
