@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,7 +22,7 @@ class LocalStreamStore private constructor(context: Context) {
     fun observeShares(): Flow<List<ShareEntity>> = _shares.asStateFlow()
     fun observeActiveKeys(): Flow<List<ApiKeyEntity>> = _keys.asStateFlow()
     fun observeRecentLogs(limit: Int = 200): Flow<List<AuditLogEntity>> =
-        _logs.asStateFlow()
+        _logs.asStateFlow().map { logs -> logs.take(limit.coerceIn(1, 200)) }
 
     suspend fun getShare(shareId: String): ShareEntity? =
         _shares.value.firstOrNull { it.id == shareId }
