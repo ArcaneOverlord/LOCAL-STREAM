@@ -59,10 +59,10 @@ class PolicyEngine {
 
         // 2. Visibility + Key Policy evaluation
         val requiresAuth = when (rule.visibility) {
-            Visibility.PUBLIC -> rule.keyPolicy != KeyPolicy.NO_KEY && action in setOf(
+            Visibility.PUBLIC -> action in setOf(
                 RequestedAction.UPLOAD_WRITE,
                 RequestedAction.DELETE_ITEM
-            )
+            ) || rule.keyPolicy != KeyPolicy.NO_KEY
             Visibility.PRIVATE, Visibility.HIDDEN -> rule.keyPolicy != KeyPolicy.NO_KEY
         }
 
