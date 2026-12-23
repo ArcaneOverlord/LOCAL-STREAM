@@ -216,7 +216,8 @@ fun LocalStreamApp(
                     onSelectShare = viewModel::loadRulesForShare,
                     onToggleShare = viewModel::toggleShareEnabled,
                     onSaveRule = viewModel::saveRule,
-                    onCopyShareId = { clipboard.setText(AnnotatedString(it)) }
+                    onCopyShareId = { clipboard.setText(AnnotatedString(it)) },
+                    onRevokeFolder = viewModel::revokeFolderAccess
                 )
                 AppTab.KEYS -> KeysManagerTab(
                     state = state,
@@ -568,9 +569,11 @@ private fun SharesRulesTab(
     onSelectShare: (String) -> Unit,
     onToggleShare: (ShareEntity) -> Unit,
     onSaveRule: (AccessRuleEntity) -> Unit,
-    onCopyShareId: (String) -> Unit
+    onCopyShareId: (String) -> Unit,
+    onRevokeFolder: (ShareEntity) -> Unit
 ) {
     var activeShare by remember { mutableStateOf<ShareEntity?>(null) }
+    var pendingRevokeShare by remember { mutableStateOf<ShareEntity?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -644,17 +647,56 @@ private fun SharesRulesTab(
                             Text("COPY", style = MaterialTheme.typography.labelSmall, color = ObsidianTokens.Secondary)
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            onSelectShare(share.id)
-                            activeShare = share
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                onSelectShare(share.id)
+                                activeShare = share
+                            }
+                        ) {
+                            Text("Edit root rule")
                         }
-                    ) {
-                        Text("Edit root rule")
+                        OutlinedButton(
+                            onClick = { pendingRevokeShare = share },
+                            border = BorderStroke(1.dp, ObsidianTokens.Error.copy(alpha = 0.7f))
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = ObsidianTokens.Error)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Revoke access", color = ObsidianTokens.Error)
+                        }
                     }
                 }
             }
         }
+    }
+
+    pendingRevokeShare?.let { share ->
+        AlertDialog(
+            onDismissRequest = { pendingRevokeShare = null },
+            containerColor = ObsidianTokens.SurfaceContainerHigh,
+            title = { Text("Revoke folder access?", color = ObsidianTokens.OnSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Local Stream will release its saved Android permission for “${share.alias}” and remove this folder from its shares.", color = ObsidianTokens.OnSurface)
+                    Text("This also removes duplicate registrations of the same folder and their folder-scoped keys.", color = ObsidianTokens.OnSurfaceVariant)
+                    Text("Your actual folder and every file inside it will remain untouched. You can share it again later by selecting it again.", color = ObsidianTokens.Secondary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRevokeFolder(share)
+                    pendingRevokeShare = null
+                    if (activeShare?.treeUri == share.treeUri) activeShare = null
+                }) {
+                    Text("Revoke access", color = ObsidianTokens.Error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRevokeShare = null }) {
+                    Text("Keep access", color = ObsidianTokens.OnSurfaceVariant)
+                }
+            }
+        )
     }
 
     activeShare?.let { share ->
