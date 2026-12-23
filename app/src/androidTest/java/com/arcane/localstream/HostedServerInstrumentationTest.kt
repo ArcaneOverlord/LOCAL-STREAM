@@ -78,7 +78,7 @@ class HostedServerInstrumentationTest {
                 createdAtEpochMs = System.currentTimeMillis()
             )
         )
-        store.incrementKeyUsage(keyId)
+        assertTrue(store.consumeKeyUse(keyId))
         val saved = store.getActiveKeys().first { it.id == keyId }
         assertEquals(3, saved.maxUses)
         assertEquals(2, saved.usesCount)
@@ -91,7 +91,7 @@ class HostedServerInstrumentationTest {
     @Test
     fun hostedTreeRejectsMissingCredentialsWithoutLeakingShareData() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val shareId = "instrumentation_\${System.currentTimeMillis()}"
+        val shareId = "instrumentation_${System.currentTimeMillis()}"
         val store = LocalStreamStore.getInstance(context)
         val createdAt = System.currentTimeMillis()
         store.upsertShare(
