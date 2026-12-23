@@ -49,11 +49,14 @@ data class DashboardUiState(
 
 class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
 
+    companion object { private val AUTO_STOP_OPTIONS = setOf("Auto-stop 15m", "Auto-stop 1h", "Auto-stop 4h", "Never") }
+
     private val store = LocalStreamStore.getInstance(app)
+    private val settingsPrefs = app.getSharedPreferences("local_stream_settings", 0)
 
     private val _tab = MutableStateFlow(AppTab.SERVER)
     private val _port = MutableStateFlow(LocalStreamService.DEFAULT_PORT)
-    private val _autoStopLabel = MutableStateFlow("Auto-stop 1h")
+    private val _autoStopLabel = MutableStateFlow(settingsPrefs.getString("auto_stop_label", "Auto-stop 1h") ?: "Auto-stop 1h")
     private val _lastGeneratedKey = MutableStateFlow<String?>(null)
     private val _masterKey = MutableStateFlow<String?>(null)
     private val _showQrSheet = MutableStateFlow(false)
@@ -114,7 +117,9 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAutoStopLabel(label: String) {
+        if (label !in AUTO_STOP_OPTIONS) return
         _autoStopLabel.value = label
+        settingsPrefs.edit().putString("auto_stop_label", label).apply()
     }
 
     fun setShowQrSheet(show: Boolean) {
@@ -129,7 +134,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         when (LocalStreamService.status.value) {
             is ServerStatus.Running, is ServerStatus.Starting -> LocalStreamService.stop(ctx)
-            is ServerStatus.Stopped, is ServerStatus.Error -> LocalStreamService.start(ctx, _port.value)
+            is ServerStatus.Stopped, is ServerStatus.Error -> LocalStreamService.start(ctx, _port.value, autoStopMillis(_autoStopLabel.value))
         }
     }
 
@@ -226,6 +231,13 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             store.upsertKey(entity)
             _lastGeneratedKey.value = rawToken
         }
+    }
+
+    private fun autoStopMillis(label: String): Long = when (label) {
+        "Auto-stop 15m" -> 15L * 60_000L
+        "Auto-stop 4h" -> 4L * 60L * 60_000L
+        "Never" -> 0L
+        else -> LocalStreamService.DEFAULT_AUTO_STOP_MS
     }
 
     fun clearLastGeneratedKey() {
