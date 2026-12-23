@@ -7,7 +7,6 @@ import android.provider.DocumentsContract
 import com.arcane.localstream.data.AuditLogEntity
 import com.arcane.localstream.data.LocalStreamStore
 import com.arcane.localstream.data.ShareEntity
-import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.saf.IndexedEntry
 import com.arcane.localstream.saf.PathGuard
 import com.arcane.localstream.saf.PathGuardResult
@@ -21,7 +20,6 @@ import com.arcane.localstream.security.RequestedAction
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.serialization.kotlinx.json.json
