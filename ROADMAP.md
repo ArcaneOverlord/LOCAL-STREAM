@@ -33,7 +33,7 @@ For every item, keep implementation status separate from verification status. A 
 - [x] SAF-backed InputStream source; media stream path uses 64 KiB buffers.
 - [x] PathGuard treats Ktor path values as already decoded, preserves literal plus signs, and rejects absolute paths, dot/empty segments, backslashes, null bytes, drive/scheme prefixes and ambiguous encoded separators/percent chains.
 - [x] JVM adversarial tests cover traversal, encoded separators, double encoding, absolute paths, malformed path shapes, Unicode and literal plus signs.
-- [x] SAF scans enforce depth, 5,000-entry, 2 GiB metadata-size and 15-second budgets, check coroutine cancellation and report truncation reasons.
+- [x] SAF scans enforce depth, 5,000-entry, 100 GiB metadata-size and 15-second budgets, check coroutine cancellation and report truncation reasons.
 - [x] Hosted tree listing is paginated (200 default / 500 maximum) and indicates when a bounded scan is partial.
 - [x] AndroidX instrumentation runner and local JUnit XML RunListener are configured; report is stored under the app-specific external files directory and mirrored to Logcat. See [LOCAL_INSTRUMENTATION_TESTING.md](docs/LOCAL_INSTRUMENTATION_TESTING.md).
 - [x] Safe instrumentation smoke tests cover target-context access and temporary cache-file round-trip/cleanup only.
