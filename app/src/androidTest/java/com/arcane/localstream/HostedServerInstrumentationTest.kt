@@ -22,7 +22,7 @@ import java.net.URL
 @RunWith(AndroidJUnit4::class)
 class HostedServerInstrumentationTest {
     private fun request(port: Int, path: String): Pair<Int, String> {
-        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        val connection = URL("http://localhost:$port$path").openConnection() as HttpURLConnection
         connection.connectTimeout = 3_000
         connection.readTimeout = 3_000
         connection.requestMethod = "GET"
@@ -38,7 +38,7 @@ class HostedServerInstrumentationTest {
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
     private fun responseHeader(port: Int, path: String, name: String): String? {
-        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        val connection = URL("http://localhost:$port$path").openConnection() as HttpURLConnection
         return try {
             connection.connectTimeout = 3_000
             connection.responseCode
