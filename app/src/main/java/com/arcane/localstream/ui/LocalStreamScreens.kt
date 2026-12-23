@@ -684,7 +684,7 @@ private fun SharesRulesTab(
                     Text("Visibility: ${visibility.name}", color = ObsidianTokens.OnSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Visibility.values().forEach { v ->
-                            FilterChip(selected = visibility == v, onClick = { visibility = v }, label = { Text(v.name) })
+                            FilterChip(selected = visibility == v, onClick = { visibility = v; if (v != Visibility.PUBLIC && keyPolicy == KeyPolicy.NO_KEY) keyPolicy = KeyPolicy.MASTER_KEY }, label = { Text(v.name) })
                         }
                     }
                     Text("Download: ${downloadPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
