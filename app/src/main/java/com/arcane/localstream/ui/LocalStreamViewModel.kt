@@ -15,6 +15,7 @@ import com.arcane.localstream.data.LocalStreamStore
 import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.security.KeyCrypto
+import com.arcane.localstream.saf.SafPermissionRevoker
 import com.arcane.localstream.service.LocalStreamService
 import com.arcane.localstream.service.ServerStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -204,39 +205,30 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             matchingShares.forEach { store.upsertShare(it.copy(isEnabled = false)) }
 
             val uri = Uri.parse(share.treeUri)
-            val permission = getApplication<Application>().contentResolver.persistedUriPermissions
-                .firstOrNull { it.uri == uri }
-            if (permission != null) {
-                val flags =
-                    (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
-                    (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
-                if (flags != 0) {
-                    try {
-                        getApplication<Application>().contentResolver.releasePersistableUriPermission(uri, flags)
-                    } catch (error: SecurityException) {
-                        Toast.makeText(
-                            getApplication(),
-                            "Folder access could not be revoked. The share is disabled; try again.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@launch
-                    } catch (error: IllegalArgumentException) {
-                        Toast.makeText(
-                            getApplication(),
-                            "Android rejected the folder permission release. The share is disabled.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@launch
-                    }
-                }
+            val permissionReleased = try {
+                SafPermissionRevoker.release(getApplication<Application>().contentResolver, uri)
+            } catch (error: SecurityException) {
+                Toast.makeText(
+                    getApplication(),
+                    "Folder access could not be revoked. The share is disabled; try again.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            } catch (error: IllegalArgumentException) {
+                Toast.makeText(
+                    getApplication(),
+                    "Android rejected the folder permission release. The share is disabled.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
             }
 
             val removed = store.deleteSharesForTreeUri(share.treeUri)
             _selectedShareRules.value = emptyList()
-            val message = if (permission == null) {
-                "Folder removed from Local Stream. Android had no persisted grant to release."
-            } else {
+            val message = if (permissionReleased) {
                 "Folder access revoked. $removed registration(s) removed; your files were not deleted."
+            } else {
+                "Folder removed from Local Stream. Android had no persisted grant to release."
             }
             Toast.makeText(getApplication(), message, Toast.LENGTH_LONG).show()
         }
