@@ -28,6 +28,9 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        // Work around an upstream Compose lint detector NPE with the current AGP/Kotlin toolchain.
+        // Keep every other lint check enabled; re-enable after the detector is fixed upstream.
+        disable += "MutableCollectionMutableState"
     }
 
     signingConfigs {
@@ -47,6 +50,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["listener"] = "com.arcane.localstream.testreport.JUnitXmlRunListener"
+        testInstrumentationRunnerArguments["newRunListenerMode"] = "true"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -119,6 +125,11 @@ dependencies {
     implementation(libs.collection.ktx)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // Local device instrumentation; no Firebase, screenshot, or cloud reporting dependency.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation(libs.androidx.junit)
+    testImplementation("junit:junit:4.13.2")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

@@ -4,25 +4,41 @@ Audit baseline: default branch main at commit 229aaf2e4af75eae465c7cc2badb9be733
 This checklist is based on source inspection, not a successful device test or penetration test.
 
 ## Status key
-- [x] Implemented in the inspected source. Runtime/device behavior still requires normal release validation.
-- [~] Partially implemented, wired incorrectly, or has a material defect.
-- [ ] Not found in the inspected source.
-- [?] Cannot be verified from repository source alone.
+
+These markers describe implementation state, not a claim that a feature is safe or release-ready.
+
+- [x] **Implemented:** relevant code/configuration is present in the inspected source. This alone does not mean it passed tests.
+- [~] **Partial / defective:** some implementation exists, but it is incomplete, incorrectly wired, or has a known defect.
+- [ ] **Not implemented:** no implementation was found in the inspected repository.
+- [?] **Unverified:** source inspection cannot establish the behavior; device, environment, or external validation is required.
+- [✓] **Verified:** acceptance criteria passed in automated CI or a recorded manual/device test on the identified commit. Do not use this marker without evidence.
+
+For every item, keep implementation status separate from verification status. A source-level [x] must not be promoted to [✓] merely because code was committed.
 
 ## Phase 0 — Foundation
+
 - [x] Android app module, Kotlin, Compose and Material 3.
 - [x] Android Gradle Plugin 9.3.1 / Kotlin 2.3.21 configuration, compile/target SDK 36, min SDK 26.
+- [x] Gradle wrapper pinned to Gradle 9.6.1.
 - [x] App package separation for UI, service, server, SAF, security and persistence.
 - [x] Manifest declares network, Wi-Fi, wake-lock, foreground-service, data-sync and notification permissions.
-- [~] Build/lint validation: no CI workflow or checked-in test source set was found in the repository tree; this audit did not execute Gradle.
+- [~] CI validation: Android debug build, instrumentation APK compilation, unit-test task and debug lint workflow are configured; awaiting a successful run. One upstream Compose lint detector (`MutableCollectionMutableState`) is temporarily disabled after it crashed lint analysis; all other lint checks remain enabled.
+- [?] AndroidIDE / Code On The Go build and install validation has not been performed in this audit.
+- [ ] Phase 0 does not include full feature/security test coverage; that remains tracked under Phase 1–3 and B7.
 
 ## Phase 1 — SAF folder access and indexing
 - [x] Android OpenDocumentTree picker.
 - [x] Attempts to persist READ and WRITE URI grants; records actual persisted write grant.
 - [x] DocumentsContract cursor-based recursive indexing with depth cap.
 - [x] SAF-backed InputStream source; media stream path uses 64 KiB buffers.
-- [~] PathGuard rejects common traversal, null bytes, backslashes and malformed percent escapes, but normalizes leading/repeated slashes and does not reject encoded separators as its comment claims. URLDecoder also treats plus as a space. Add adversarial tests and define canonical URL-decoding rules.
-- [~] Recursive scan has a depth cap but no maximum entry count, byte budget, cancellation, pagination or cache. Large trees can consume substantial memory/CPU.
+- [x] PathGuard treats Ktor path values as already decoded, preserves literal plus signs, and rejects absolute paths, dot/empty segments, backslashes, null bytes, drive/scheme prefixes and ambiguous encoded separators/percent chains.
+- [x] JVM adversarial tests cover traversal, encoded separators, double encoding, absolute paths, malformed path shapes, Unicode and literal plus signs.
+- [x] SAF scans enforce depth, 5,000-entry, 100 GiB metadata-size and 15-second budgets, check coroutine cancellation and report truncation reasons.
+- [x] Hosted tree listing is paginated (200 default / 500 maximum) and indicates when a bounded scan is partial.
+- [x] AndroidX instrumentation runner and local JUnit XML RunListener are configured; report is stored under the app-specific external files directory and mirrored to Logcat. See [LOCAL_INSTRUMENTATION_TESTING.md](docs/LOCAL_INSTRUMENTATION_TESTING.md).
+- [x] Safe instrumentation smoke tests cover target-context access and temporary cache-file round-trip/cleanup only.
+- [✓] Physical-device instrumentation executed on vivo I2217 / Android 16 (API 36), commit f2d2617033c2d8a126864f672a58c3d3ca27b16b: 2 smoke tests passed, 0 failed/skipped; XML report retrieved and LOCAL_STREAM_TEST lifecycle/report events inspected in LogFox (22 Dec 2026).
+- [x] Bounded recursive scans and paginated tree responses are implemented. Persistent indexing/cache is not part of this change; each page request performs a fresh bounded SAF scan.
 
 ## Phase 2 — Ktor server and foreground service
 - [x] Embedded Ktor CIO server bound to 0.0.0.0.
@@ -87,7 +103,7 @@ This checklist is based on source inspection, not a successful device test or pe
 ## Bonus B6 — Hosted web UI and analytics
 - [x] GET / serves an embedded HTML share browser.
 - [x] UI supports manually entering a share ID, filtering entries, bundle, stream and download actions.
-- [~] No share-discovery/share-switcher control; user must know and enter the ID.
+- [~] No remote share discovery/share-switcher control; users copy a Share ID from the Android Shares tab and enter it in the hosted page.
 - [~] Analytics counters exist in server memory (activeStreams and totalBytesServed) but are not exposed through a status API or surfaced in the UI.
 - [~] Shares UI exposes only an Edit root rule flow; policy engine/data model support path rules, but no file/folder-specific rule editor is exposed.
 - [~] Key UI creates keys with null share scope and a fixed 24-hour TTL; it does not expose share scoping, custom expiry or max-use configuration.
@@ -95,7 +111,9 @@ This checklist is based on source inspection, not a successful device test or pe
 - [ ] Replace unsafe DOM construction and query-string credentials; verify mobile layout and keyboard/accessibility.
 
 ## Bonus B7 — Tests and release verification
-- [ ] No app/src/test, app/src/androidTest or .github/workflows entries were found in the inspected repository tree.
+- [x] Android instrumentation test source set, AndroidX runner and local JUnit XML report listener are present. The listener records test names, outcomes, durations, stack traces and device metadata; report-write errors do not mask test outcomes.
+- [x] A non-destructive instrumentation smoke test suite is present; it is limited to app context and temporary app-cache I/O.
+- [?] Physical-device execution and report retrieval through aShell/Shizuku plus LogFox review remain unverified.
 - [ ] Unit tests for PathGuard encoding/traversal vectors.
 - [ ] Unit tests for PolicyEngine precedence, visibility, action-specific authorization and key expiry/use limits.
 - [ ] Server integration tests for 401/403, bundle metadata filtering, rate limits, upload/delete gates and error redaction.
@@ -106,9 +124,29 @@ This checklist is based on source inspection, not a successful device test or pe
 1. P0: Fix mutation authorization action; fix bundle per-entry authorization; eliminate hosted UI stored XSS; remove query-string credential use; stop returning exception messages.
 2. P1: Add upload limits, timeouts, concurrency limits and partial-document cleanup; cap/prune rate-limit state; fix key counters and fallback serialization.
 3. P1: Wire auto-stop selection; restore Room processor or formally standardize and test SharedPreferences storage; fix clearLogs behavior.
-4. P2: Add unit/integration/device tests and CI; test API 26–36 foreground-service lifecycle.
+4. P2: Expand unit/integration/device tests and CI; test API 26–36 foreground-service lifecycle. Use the local XML/Logcat workflow documented in docs/LOCAL_INSTRUMENTATION_TESTING.md.
 5. P2: Finish hosted UI analytics/share discovery, refine insets and validate LAN address behavior.
 6. P3: Implement optional TLS with explicit certificate/trust UX.
 
+## Phase 0 acceptance criteria
+
+Phase 0 is complete only when all of the following are true:
+
+- [ ] The CI workflow completes `:app:assembleDebug`, `:app:testDebugUnitTest` and `:app:lintDebug` successfully on the PR commit.
+- [ ] The generated debug APK is retained as a workflow artifact for inspection.
+- [ ] No signing secret or local SDK configuration is required for the debug workflow.
+- [ ] A manual AndroidIDE / Code On The Go build and install is recorded separately; CI does not substitute for device validation.
+- [ ] The CI run URL, tested commit SHA and date are recorded before changing the Phase 0 verification marker to [✓].
+
+## Phase 1 instrumentation acceptance criteria
+
+- [x] AndroidX instrumentation runner is configured for the app's debug variant.
+- [x] JUnit XML listener writes a device-specific report to app-scoped external storage and emits structured Logcat events.
+- [x] Listener escapes XML safely, captures full failure stack traces and treats report-write errors as non-fatal.
+- [x] Smoke tests avoid user SAF data, preferences, network configuration and service state.
+- [ ] Run `:app:connectedDebugAndroidTest` on a physical device and record the tested commit/device/API level.
+- [ ] Retrieve and inspect `instrumentation-results.xml` with aShell/Shizuku and confirm the `LOCAL_STREAM_TEST` events in LogFox.
+- [ ] Record the report path, test summary, tested commit SHA and date before marking device validation [✓].
+
 ## Audit scope and limitations
-Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. No application code was changed by this audit. This is static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed.
+Inspected tracked files in main, including the original roadmap/mockups, Android manifest, Gradle build and version catalog, server, SAF, security, service, ViewModel, UI, persistence, DAO/entities and ProGuard configuration. The original audit was static source review only: no APK build, emulator/device run, dynamic network test, dependency vulnerability scan or formal penetration test was performed. The Phase 0 CI workflow is a follow-up change and its result must be read from the associated pull request checks.

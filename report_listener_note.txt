@@ -1,0 +1,212 @@
+FIREBASE-STYLE INSTRUMENTATION TEST REPORT LISTENER GUIDE
+============================================================
+
+To get a Firebase-style visual report (pass/fail summary cards, individual test durations, expandable stack traces, and embedded failure screenshots) saved directly to your phone's storage when running `am instrument` via aShell You, add a custom JUnit `RunListener` to your `androidTest` source set.
+
+
+1. ADD THE CUSTOM HTML REPORT LISTENER
+-------------------------------------
+Create a new file in:
+app/src/androidTest/java/<your/package>/FirebaseStyleReportListener.kt
+
+When `am instrument` finishes, it writes a self-contained HTML report file to `/sdcard/Download/`.
+
+```kotlin
+package com.example.myapp // Replace with your package name
+
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Environment
+import android.util.Base64
+import androidx.test.core.app.takeScreenshot
+import org.junit.runner.Description
+import org.junit.runner.Result
+import org.junit.runner.notification.Failure
+import org.junit.runner.notification.RunListener
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class FirebaseStyleReportListener : RunListener() {
+
+    data class TestCaseResult(
+        val className: String,
+        val methodName: String,
+        var status: String = "PASSED",
+        var durationMs: Long = 0,
+        var stackTrace: String? = null,
+        var screenshotBase64: String? = null
+    )
+
+    private val results = mutableListOf<TestCaseResult>()
+    private var currentTest: TestCaseResult? = null
+    private var startTime: Long = 0
+
+    override fun testStarted(description: Description) {
+        startTime = System.currentTimeMillis()
+        currentTest = TestCaseResult(
+            className = description.className ?: "UnknownClass",
+            methodName = description.methodName ?: "unknownMethod"
+        )
+    }
+
+    override fun testFailure(failure: Failure) {
+        currentTest?.apply {
+            status = "FAILED"
+            stackTrace = failure.trace
+            screenshotBase64 = captureBase64Screenshot()
+        }
+    }
+
+    override fun testIgnored(description: Description) {
+        results.add(
+            TestCaseResult(
+                className = description.className ?: "UnknownClass",
+                methodName = description.methodName ?: "unknownMethod",
+                status = "IGNORED"
+            )
+        )
+    }
+
+    override fun testFinished(description: Description) {
+        currentTest?.let {
+            it.durationMs = System.currentTimeMillis() - startTime
+            results.add(it)
+        }
+        currentTest = null
+    }
+
+    override fun testRunFinished(result: Result) {
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val reportFile = File(downloadsDir, "FirebaseStyleReport_$timestamp.html")
+        reportFile.writeText(buildHtml(result))
+    }
+
+    private fun captureBase64Screenshot(): String? {
+        return try {
+            val bitmap = takeScreenshot()
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 70, stream)
+            Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun buildHtml(result: Result): String {
+        val passedCount = results.count { it.status == "PASSED" }
+        val failedCount = results.count { it.status == "FAILED" }
+        val ignoredCount = results.count { it.status == "IGNORED" }
+        val totalSec = String.format(Locale.US, "%.2f", result.runTime / 1000.0)
+
+        val rows = results.joinToString("\n") { tc ->
+            val badgeClass = when (tc.status) {
+                "PASSED" -> "pass"
+                "FAILED" -> "fail"
+                else -> "skip"
+            }
+            val detailsHtml = if (tc.status == "FAILED") {
+                val imgTag = tc.screenshotBase64?.let {
+                    """<div class="shot"><p>Failure Screenshot:</p><img src="data:image/jpeg;base64,$it"/></div>"""
+                } ?: ""
+                """
+                <details open>
+                    <summary>View Stack Trace & Screenshot</summary>
+                    <pre>${tc.stackTrace?.replace("<", "&lt;") ?: ""}</pre>
+                    $imgTag
+                </details>
+                """
+            } else ""
+
+            """
+            <div class="card">
+                <div class="row">
+                    <span class="badge $badgeClass">${tc.status}</span>
+                    <div class="title">
+                        <strong>${tc.methodName}</strong>
+                        <small>${tc.className}</small>
+                    </div>
+                    <span class="time">${tc.durationMs} ms</span>
+                </div>
+                $detailsHtml
+            </div>
+            """
+        }
+
+        return """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Test Matrix Report</title>
+            <style>
+                body { font-family: -apple-system, Roboto, sans-serif; background: #f4f6f9; color: #202124; margin: 0; padding: 16px; }
+                .header { background: #1a73e8; color: white; padding: 20px; border-radius: 12px; margin-bottom: 16px; }
+                .header h1 { margin: 0 0 6px 0; font-size: 20px; }
+                .meta { font-size: 13px; opacity: 0.9; }
+                .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+                .stat { background: white; padding: 12px; border-radius: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+                .stat strong { display: block; font-size: 20px; }
+                .stat.p strong { color: #1e8e3e; }
+                .stat.f strong { color: #d93025; }
+                .card { background: white; padding: 14px; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+                .row { display: flex; align-items: center; gap: 10px; }
+                .badge { font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 6px; color: white; }
+                .pass { background: #1e8e3e; } .fail { background: #d93025; } .skip { background: #80868b; }
+                .title { flex: 1; overflow: hidden; }
+                .title strong { display: block; font-size: 14px; word-break: break-word; }
+                .title small { color: #5f6368; font-size: 11px; }
+                .time { font-size: 12px; color: #5f6368; white-space: nowrap; }
+                details { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+                summary { font-size: 13px; color: #1a73e8; font-weight: 500; cursor: pointer; }
+                pre { background: #202124; color: #f8f9fa; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 11px; }
+                .shot img { max-width: 100%; border-radius: 8px; border: 1px solid #ddd; margin-top: 6px; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h1>Instrumentation Test Matrix</h1>
+                <div class="meta">Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}) • Total: ${totalSec}s</div>
+            </div>
+            <div class="summary">
+                <div class="stat"><strong>${results.size}</strong>Total</div>
+                <div class="stat p"><strong>$passedCount</strong>Passed</div>
+                <div class="stat f"><strong>$failedCount</strong>Failed</div>
+                <div class="stat"><strong>$ignoredCount</strong>Skipped</div>
+            </div>
+            $rows
+        </body>
+        </html>
+        """.trimIndent()
+    }
+}
+```
+
+
+2. REQUIRED DEPENDENCY
+----------------------
+Make sure `androidx.test:core` is in your `app/build.gradle.kts` (needed for `takeScreenshot()`):
+
+```kotlin
+androidTestImplementation("androidx.test:core:1.6.1")
+```
+
+
+3. RUN IT FROM ASHELL YOU
+-------------------------
+Pass `-e listener` with the full class path of your listener when running `am instrument`:
+
+```bash
+am instrument -w \
+  -e listener com.example.myapp.FirebaseStyleReportListener \
+  com.example.myapp.test/androidx.test.runner.AndroidJUnitRunner
+```
+(Replace `com.example.myapp` with your actual package name.)
+
+
+4. VIEW YOUR REPORT
+-------------------
+Open your phone's Files app, go to Downloads, and tap `FirebaseStyleReport_<timestamp>.html` to open the full interactive matrix in Chrome—complete with device specs, pass/fail breakdown, execution times, stack traces, and embedded failure screenshots.
