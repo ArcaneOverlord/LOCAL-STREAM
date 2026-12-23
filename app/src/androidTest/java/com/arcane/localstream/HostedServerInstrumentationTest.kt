@@ -7,6 +7,7 @@ import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.data.KeyPolicy
 import com.arcane.localstream.data.DownloadPolicy
+import com.arcane.localstream.data.ApiKeyEntity
 import com.arcane.localstream.server.LocalStreamServer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -58,6 +59,33 @@ class HostedServerInstrumentationTest {
         } finally {
             server.stop()
         }
+    }
+
+    @Test
+    fun keyUsageQuotaFieldsPersistAndIncrement() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalStreamStore.getInstance(context)
+        val keyId = "instrumentation_key_${System.currentTimeMillis()}"
+        store.upsertKey(
+            ApiKeyEntity(
+                id = keyId,
+                label = "Quota instrumentation",
+                keyHash = "00",
+                saltHex = "00",
+                maxUses = 3,
+                usesCount = 1,
+                isActive = true,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        store.incrementKeyUsage(keyId)
+        val saved = store.getActiveKeys().first { it.id == keyId }
+        assertEquals(3, saved.maxUses)
+        assertEquals(2, saved.usesCount)
+        val raw = context.getSharedPreferences("local_stream_store_v1", 0).getString("keys_json", "") ?: ""
+        assertTrue(raw.contains("\"maxUses\":3"))
+        assertTrue(raw.contains("\"usesCount\":2"))
+        store.revokeKey(keyId)
     }
 
     @Test
