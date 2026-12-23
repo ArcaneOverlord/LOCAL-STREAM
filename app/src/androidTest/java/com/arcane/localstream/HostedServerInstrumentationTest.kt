@@ -11,6 +11,7 @@ import com.arcane.localstream.data.ApiKeyEntity
 import com.arcane.localstream.server.LocalStreamServer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,12 +80,14 @@ class HostedServerInstrumentationTest {
             )
         )
         assertTrue(store.consumeKeyUse(keyId))
+        assertTrue(store.consumeKeyUse(keyId))
+        assertFalse(store.consumeKeyUse(keyId))
         val saved = store.getActiveKeys().first { it.id == keyId }
         assertEquals(3, saved.maxUses)
-        assertEquals(2, saved.usesCount)
+        assertEquals(3, saved.usesCount)
         val raw = context.getSharedPreferences("local_stream_store_v1", 0).getString("keys_json", "") ?: ""
         assertTrue(raw.contains("\"maxUses\":3"))
-        assertTrue(raw.contains("\"usesCount\":2"))
+        assertTrue(raw.contains("\"usesCount\":3"))
         store.revokeKey(keyId)
     }
 
