@@ -793,9 +793,19 @@ class LocalStreamServer(
             async function openFile(action, relativePath, saveAs){
               const status = document.getElementById('status');
               status.textContent = saveAs ? 'Preparing download...' : 'Opening stream...';
+              const streamWindow = saveAs ? null : window.open('about:blank', '_blank');
+              if(!saveAs && !streamWindow){
+                status.textContent = 'Allow pop-ups for this local page to open the stream.';
+                return;
+              }
+              if(streamWindow) streamWindow.opener = null;
               try {
                 const response = await fetch(fileUrl(action, relativePath), { headers: requestHeaders() });
-                if(!response.ok){ status.textContent = showHttpError(response.status); return; }
+                if(!response.ok){
+                  if(streamWindow) streamWindow.close();
+                  status.textContent = showHttpError(response.status);
+                  return;
+                }
                 const blob = await response.blob();
                 const objectUrl = URL.createObjectURL(blob);
                 if(saveAs){
@@ -805,12 +815,14 @@ class LocalStreamServer(
                   document.body.appendChild(link);
                   link.click();
                   link.remove();
+                  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
                 } else {
-                  window.open(objectUrl, '_blank', 'noopener');
+                  streamWindow.location.href = objectUrl;
+                  streamWindow.addEventListener('pagehide', () => URL.revokeObjectURL(objectUrl), { once: true });
                 }
-                setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
                 status.textContent = saveAs ? 'Download ready.' : 'Stream opened.';
               } catch(_error) {
+                if(streamWindow) streamWindow.close();
                 status.textContent = 'Transfer failed. Check the server connection and try again.';
               }
             }
