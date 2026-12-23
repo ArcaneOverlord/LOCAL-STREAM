@@ -145,6 +145,7 @@ class SafIndexer(private val context: Context) {
     /** Resolves a validated relative path inside [treeUri] to its SAF document [Uri]. */
     suspend fun resolveDocumentUri(treeUri: Uri, rawRelativePath: String?): Uri? =
         withContext(Dispatchers.IO) {
+            val coroutineContext = currentCoroutineContext()
             val guarded = PathGuard.normalizeRelativePath(rawRelativePath)
             if (guarded !is PathGuardResult.Valid) return@withContext null
             val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
@@ -154,7 +155,7 @@ class SafIndexer(private val context: Context) {
 
             var currentDocId = rootDocId
             for (segment in guarded.segments) {
-                currentCoroutineContext().ensureActive()
+                coroutineContext.ensureActive()
                 val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, currentDocId)
                 var nextDocId: String? = null
                 resolver.query(
@@ -168,7 +169,7 @@ class SafIndexer(private val context: Context) {
                     val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     while (c.moveToNext()) {
-                        currentCoroutineContext().ensureActive()
+                        coroutineContext.ensureActive()
                         if (idIdx >= 0 && nameIdx >= 0 && c.getString(nameIdx) == segment) {
                             nextDocId = c.getString(idIdx)
                             break
