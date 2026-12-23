@@ -55,8 +55,13 @@ class HostedServerInstrumentationTest {
             }
             assertEquals(200, result?.first)
             assertTrue(result!!.second.contains("Load Tree"))
-            assertTrue(result!!.second.contains("Download"))
-            assertTrue(result!!.second.contains("Authorization"))
+            assertTrue(result!!.second.contains("/app.js"))
+            val script = request(port, "/app.js")
+            assertEquals(200, script.first)
+            assertTrue(script.second.contains("Download"))
+            assertTrue(script.second.contains("Authorization"))
+            val css = request(port, "/app.css")
+            assertEquals(200, css.first)
         } finally {
             server.stop()
         }
