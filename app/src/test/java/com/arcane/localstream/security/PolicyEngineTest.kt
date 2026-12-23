@@ -71,6 +71,14 @@ class PolicyEngineTest {
         assertEquals("DENY_DOWNLOAD", (noDownload as PolicyDecision.Deny).code)
     }
 
+    @Test fun privateShareCannotDisableAuthenticationWithNoKeyPolicy() {
+        val privateNoKey = rule("", visibility = Visibility.PRIVATE, key = KeyPolicy.NO_KEY)
+        val decision = engine.evaluate(
+            share, "private.txt", RequestedAction.READ_META, listOf(privateNoKey), emptyList(), noAuth
+        )
+        assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
+    }
+
     @Test fun publicNoKeyShareStillRequiresAuthenticationForMutation() {
         val upload = engine.evaluate(share, "new.txt", RequestedAction.UPLOAD_WRITE, listOf(rule("", write = true)), emptyList(), noAuth)
         val delete = engine.evaluate(share, "old.txt", RequestedAction.DELETE_ITEM, listOf(rule("", delete = true)), emptyList(), noAuth)
