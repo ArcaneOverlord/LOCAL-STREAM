@@ -36,7 +36,7 @@ class PolicyEngine {
         // 1. Check action-specific gates
         when (action) {
             RequestedAction.UPLOAD_WRITE -> {
-                if (!share.hasPersistableWrite || !rule.allowWrite || !rule.allowRead) {
+                if (!share.hasPersistableWrite || !rule.allowWrite) {
                     return PolicyDecision.Deny(403, "DENY_WRITE", "Write not permitted")
                 }
             }
