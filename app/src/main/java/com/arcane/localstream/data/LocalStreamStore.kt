@@ -12,98 +12,71 @@ class LocalStreamStore private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("local_stream_store_v1", Context.MODE_PRIVATE)
 
-    private val dao: LocalStreamDao? = try {
-        Class.forName("com.arcane.localstream.data.LocalStreamDatabase_Impl")
-        LocalStreamDatabase.getInstance(appContext).dao()
-    } catch (_: Throwable) {
-        null
-    }
-
     private val _shares = MutableStateFlow(loadShares())
     private val _rules = MutableStateFlow(loadRules())
     private val _keys = MutableStateFlow(loadKeys())
     private val _logs = MutableStateFlow(loadLogs())
+    private val keyMutationLock = Any()
 
-    fun observeShares(): Flow<List<ShareEntity>> = dao?.observeShares() ?: _shares.asStateFlow()
-    fun observeActiveKeys(): Flow<List<ApiKeyEntity>> = dao?.observeActiveKeys() ?: _keys.asStateFlow()
+    fun observeShares(): Flow<List<ShareEntity>> = _shares.asStateFlow()
+    fun observeActiveKeys(): Flow<List<ApiKeyEntity>> = _keys.asStateFlow()
     fun observeRecentLogs(limit: Int = 200): Flow<List<AuditLogEntity>> =
-        dao?.observeRecentLogs(limit) ?: _logs.asStateFlow()
+        _logs.asStateFlow()
 
     suspend fun getShare(shareId: String): ShareEntity? =
-        dao?.getShare(shareId) ?: _shares.value.firstOrNull { it.id == shareId }
+        _shares.value.firstOrNull { it.id == shareId }
 
     suspend fun upsertShare(share: ShareEntity) {
-        if (dao != null) {
-            dao.upsertShare(share)
-        } else {
-            val updated = listOf(share) + _shares.value.filterNot { it.id == share.id }
-            _shares.value = updated
-            saveShares(updated)
-        }
+        val updated = listOf(share) + _shares.value.filterNot { it.id == share.id }
+        _shares.value = updated
+        saveShares(updated)
     }
 
     suspend fun getRulesForShare(shareId: String): List<AccessRuleEntity> =
-        dao?.getRulesForShare(shareId) ?: _rules.value.filter { it.shareId == shareId }
+        _rules.value.filter { it.shareId == shareId }
 
     suspend fun upsertRule(rule: AccessRuleEntity) {
-        if (dao != null) {
-            dao.upsertRule(rule)
-        } else {
-            val updated = _rules.value.filterNot { it.id == rule.id } + rule
-            _rules.value = updated
-            saveRules(updated)
-        }
+        val updated = _rules.value.filterNot { it.id == rule.id } + rule
+        _rules.value = updated
+        saveRules(updated)
     }
 
     suspend fun getActiveKeys(): List<ApiKeyEntity> =
-        dao?.getActiveKeys() ?: _keys.value.filter { it.isActive }
+        _keys.value.filter { it.isActive }
 
     suspend fun upsertKey(key: ApiKeyEntity) {
-        if (dao != null) {
-            dao.upsertKey(key)
-        } else {
-            val updated = listOf(key) + _keys.value.filterNot { it.id == key.id }
-            _keys.value = updated
-            saveKeys(updated)
-        }
-    }
-
-    suspend fun incrementKeyUsage(keyId: String) {
-        if (dao != null) return
-        val updated = _keys.value.map { k ->
-            if (k.id == keyId) k.copy(usesCount = k.usesCount + 1) else k
-        }
+        val updated = listOf(key) + _keys.value.filterNot { it.id == key.id }
         _keys.value = updated
         saveKeys(updated)
     }
 
-    suspend fun revokeKey(keyId: String) {
-        if (dao != null) {
-            dao.revokeKey(keyId)
-        } else {
-            val updated = _keys.value.filterNot { it.id == keyId }
+    suspend fun incrementKeyUsage(keyId: String) {
+        synchronized(keyMutationLock) {
+            val updated = _keys.value.map { key ->
+                if (key.id == keyId) key.copy(usesCount = key.usesCount + 1) else key
+            }
             _keys.value = updated
             saveKeys(updated)
         }
     }
 
+    suspend fun revokeKey(keyId: String) {
+        val updated = _keys.value.filterNot { it.id == keyId }
+        _keys.value = updated
+        saveKeys(updated)
+    }
+
     suspend fun insertLog(log: AuditLogEntity) {
-        if (dao != null) {
-            dao.insertLog(log)
-        } else {
-            val nextId = (_logs.value.maxOfOrNull { it.id } ?: 0L) + 1L
-            val stamped = if (log.id == 0L) log.copy(id = nextId) else log
-            val updated = (listOf(stamped) + _logs.value).take(200)
-            _logs.value = updated
-            saveLogs(updated)
-        }
+        val nextId = (_logs.value.maxOfOrNull { it.id } ?: 0L) + 1L
+        val stamped = if (log.id == 0L) log.copy(id = nextId) else log
+        val updated = (listOf(stamped) + _logs.value).take(200)
+        _logs.value = updated
+        saveLogs(updated)
     }
 
     suspend fun clearLogs() {
-        if (dao == null) {
-            _logs.value = emptyList()
-            saveLogs(emptyList())
-        }
+        _logs.value = emptyList()
+        saveLogs(emptyList())
     }
 
     private fun loadShares(): List<ShareEntity> {
@@ -207,6 +180,8 @@ class LocalStreamStore private constructor(context: Context) {
                     saltHex = o.getString("saltHex"),
                     scopeShareId = o.optString("scopeShareId").takeIf { it.isNotBlank() },
                     expiresAtEpochMs = if (o.has("expiresAtEpochMs") && !o.isNull("expiresAtEpochMs")) o.getLong("expiresAtEpochMs") else null,
+                    maxUses = if (o.has("maxUses") && !o.isNull("maxUses")) o.getInt("maxUses") else null,
+                    usesCount = o.optInt("usesCount", 0),
                     isActive = o.optBoolean("isActive", true),
                     createdAtEpochMs = o.optLong("createdAtEpochMs", 0L)
                 )
@@ -227,6 +202,8 @@ class LocalStreamStore private constructor(context: Context) {
                     put("saltHex", k.saltHex)
                     put("scopeShareId", k.scopeShareId ?: "")
                     put("expiresAtEpochMs", k.expiresAtEpochMs ?: JSONObject.NULL)
+                    put("maxUses", k.maxUses ?: JSONObject.NULL)
+                    put("usesCount", k.usesCount)
                     put("isActive", k.isActive)
                     put("createdAtEpochMs", k.createdAtEpochMs)
                 }
