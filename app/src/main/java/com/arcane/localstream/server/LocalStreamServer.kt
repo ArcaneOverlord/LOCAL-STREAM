@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -412,6 +413,9 @@ class LocalStreamServer(
                         }
                         recordAudit(call, shareId, 201, written, "UPLOAD_OK")
                         call.respond(HttpStatusCode.Created, StatusDto("UPLOADED", "Uploaded $written bytes", guarded.normalizedPath))
+                    } catch (cancelled: CancellationException) {
+                        targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
+                        throw cancelled
                     } catch (_: UploadTooLargeException) {
                         targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
                         recordAudit(call, shareId, 413, written, "UPLOAD_TOO_LARGE")
@@ -706,7 +710,7 @@ class LocalStreamServer(
                 if (token.isNotEmpty()) return token
             }
         }
-        return call.request.queryParameters["key"]?.takeIf { it.isNotBlank() }
+        return null
     }
 
     private fun recordAudit(
