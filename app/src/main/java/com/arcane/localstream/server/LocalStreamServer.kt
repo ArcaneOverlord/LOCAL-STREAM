@@ -804,7 +804,16 @@ class LocalStreamServer(
               try {
                 const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) +
                   '&offset=' + offset + '&limit=' + pageSize + qKey());
-                if(!res.ok){ status.textContent = showHttpError(res.status); return; }
+                if(!res.ok){
+                  let detail = '';
+                  try {
+                    const errorBody = await res.json();
+                    if(errorBody && typeof errorBody.message === 'string') detail = errorBody.message;
+                    else if(errorBody && typeof errorBody.code === 'string') detail = errorBody.code;
+                  } catch(_error) {}
+                  status.textContent = showHttpError(res.status) + (detail ? ' · ' + detail : '');
+                  return;
+                }
                 const data = await res.json();
                 currentItems = reset ? (data.items || []) : currentItems.concat(data.items || []);
                 nextOffset = data.nextOffset === undefined ? null : data.nextOffset;
