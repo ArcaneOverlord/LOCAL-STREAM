@@ -68,8 +68,8 @@ class PolicyEngine {
             Visibility.PUBLIC -> action in setOf(
                 RequestedAction.UPLOAD_WRITE,
                 RequestedAction.DELETE_ITEM
-            ) || rule.keyPolicy != KeyPolicy.NO_KEY
-            Visibility.PRIVATE -> rule.keyPolicy != KeyPolicy.NO_KEY
+            ) || rule.keyPolicy != KeyPolicy.NO_KEY || rule.requiredKeyId != null
+            Visibility.PRIVATE -> rule.keyPolicy != KeyPolicy.NO_KEY || rule.requiredKeyId != null
             Visibility.HIDDEN -> true
         }
 
