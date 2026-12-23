@@ -50,15 +50,19 @@ class LocalStreamStore private constructor(context: Context) {
         saveKeys(updated)
     }
 
-    suspend fun incrementKeyUsage(keyId: String) {
+    suspend fun consumeKeyUse(keyId: String, nowEpochMs: Long = System.currentTimeMillis()): Boolean =
         synchronized(keyMutationLock) {
+            val current = _keys.value.firstOrNull { it.id == keyId } ?: return@synchronized false
+            if (!current.isActive) return@synchronized false
+            if (current.expiresAtEpochMs != null && current.expiresAtEpochMs <= nowEpochMs) return@synchronized false
+            if (current.maxUses != null && current.usesCount >= current.maxUses) return@synchronized false
             val updated = _keys.value.map { key ->
                 if (key.id == keyId) key.copy(usesCount = key.usesCount + 1) else key
             }
             _keys.value = updated
             saveKeys(updated)
+            true
         }
-    }
 
     suspend fun revokeKey(keyId: String) {
         val updated = _keys.value.filterNot { it.id == keyId }
