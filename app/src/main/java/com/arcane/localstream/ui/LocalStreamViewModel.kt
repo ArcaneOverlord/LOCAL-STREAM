@@ -209,7 +209,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun createScopedKey(label: String, scopeShareId: String?, ttlHours: Long?) {
+    fun createScopedKey(label: String, scopeShareId: String?, ttlHours: Long?, maxUses: Int? = null) {
         val rawToken = "ls_scoped_" + KeyCrypto.generateToken(20)
         val saltHex = KeyCrypto.generateSaltHex()
         val hashHex = KeyCrypto.hashToken(rawToken, saltHex)
@@ -223,6 +223,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             saltHex = saltHex,
             scopeShareId = scopeShareId,
             expiresAtEpochMs = expiresAt,
+            maxUses = maxUses?.takeIf { it > 0 },
             isActive = true,
             createdAtEpochMs = now
         )
