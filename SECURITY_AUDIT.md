@@ -8,7 +8,7 @@ This document records source-level findings and their current remediation state.
 
 | Finding | Previous risk | PR #9 source status | Remaining validation |
 |---|---|---|---|
-| Hosted browser stored XSS via innerHTML | High | [x] Rows use createElement/textContent; no untrusted metadata is interpolated into innerHTML | Add malicious-filename fixture and browser/device regression |
+| Hosted browser stored XSS via innerHTML | High | [x] Rows use createElement/textContent; no untrusted metadata is interpolated into innerHTML; scripts/styles are external assets under a strict same-origin CSP | Add malicious-filename fixture and browser/device regression |
 | Bundle bypassed per-entry read policy | High | [x] Bundle uses PolicyEngine READ_META for every entry and reports only visible counts | Real SAF nested-rule test |
 | Upload/delete used STREAM_INLINE | High | [x] Routes use UPLOAD_WRITE / DELETE_ITEM | Exercise allowed and denied mutations against real SAF |
 | Unbounded uploads | High | [x] 100 MiB body ceiling, 2 concurrent uploads, 120-second timeout, null output stream fails, partial cleanup attempted | Provider-specific cancellation and cleanup test |
@@ -17,7 +17,7 @@ This document records source-level findings and their current remediation state.
 | Wildcard CORS | Medium | [x] CORS plugin removed; hosted page/API are same-origin | Confirm no required cross-origin client exists |
 | Unbounded rate-limit map | Medium | [x] Stale entries pruned and map has a hard 4,096-client capacity | High-cardinality/concurrent traffic test |
 | Unbounded SAF scan | Medium | [x] Depth, entry, byte and duration budgets; cancellation; pagination and truncation metadata | Provider behavior and large-tree device test |
-| Master key always visible in Keys UI | Medium | [~] Still shown in the app's Keys screen | Mask/reveal UX remains a separate UI hardening item |
+| Master key always visible in Keys UI | Medium | [x] Master key is masked by default and requires an explicit reveal; copy remains a deliberate action | Mask/reveal UX remains a separate UI hardening item |
 | Query key audit redaction | Medium | [x] Query keys are no longer accepted; persisted audit paths strip query strings | Assert no secret material in all audit fields |
 
 ## Phase 2/3 reliability corrections
