@@ -696,7 +696,12 @@ private fun SharesRulesTab(
                     Text("Key policy: ${keyPolicy.name}", color = ObsidianTokens.OnSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         KeyPolicy.values().forEach { policy ->
-                            FilterChip(selected = keyPolicy == policy, onClick = { keyPolicy = policy }, label = { Text(policy.name) })
+                            FilterChip(
+                                selected = keyPolicy == policy,
+                                onClick = { keyPolicy = policy },
+                                enabled = policy != KeyPolicy.NO_KEY || visibility == Visibility.PUBLIC,
+                                label = { Text(policy.name) }
+                            )
                         }
                     }
                     OutlinedTextField(
