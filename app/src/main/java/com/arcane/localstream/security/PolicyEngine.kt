@@ -33,6 +33,12 @@ class PolicyEngine {
         val normalizedPath = guarded.normalizedPath
         val rule = resolveEffectiveRule(share, normalizedPath, rules)
 
+        if (rule.visibility == Visibility.HIDDEN &&
+            action in setOf(RequestedAction.LIST_TREE, RequestedAction.READ_META)
+        ) {
+            return PolicyDecision.Deny(404, "NOT_FOUND", "Item not found")
+        }
+
         // 1. Check action-specific gates
         when (action) {
             RequestedAction.UPLOAD_WRITE -> {
