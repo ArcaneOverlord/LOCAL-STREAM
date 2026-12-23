@@ -1,7 +1,7 @@
 # Local Stream — Engineering Roadmap
 
 Baseline: main at merge commit 02fe7e28836c38cdbc97157e1c41a0bf91298dc1.
-Active implementation branch: feat/phase-0-to-3-completion (PR #9).
+Active implementation branch: feat/phase-0-to-3-completion (PR #9). CI and expanded device validation remain release gates until their exact commit results are recorded.
 
 This roadmap separates source implementation from test and device verification. A checked implementation item is not automatically a verified item.
 
