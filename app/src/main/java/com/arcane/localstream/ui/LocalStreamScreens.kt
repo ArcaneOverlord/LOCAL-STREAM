@@ -870,7 +870,7 @@ private fun KeysManagerTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(key.label, style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
                         Text(
-                            text = "Scope: ${key.scopeShareId ?: "Global"} · Uses: ${key.usesCount}",
+                            text = "Scope: ${key.scopeShareId ?: "Global"} · Uses: ${key.usesCount}/${key.maxUses?.toString() ?: "∞"} · Expires: ${key.expiresAtEpochMs?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Never"}",
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianTokens.OnSurfaceVariant
