@@ -153,7 +153,7 @@ class LocalStreamServer(
 
             routing {
                 get("/") {
-                    call.response.header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+                    call.response.header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
                     call.response.header("X-Content-Type-Options", "nosniff")
                     call.response.header("Referrer-Policy", "no-referrer")
                     call.respondText(
