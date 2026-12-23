@@ -43,6 +43,11 @@ import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.children
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -527,6 +532,11 @@ class LocalStreamServer(
     fun stop() {
         engine?.stop(gracePeriodMillis = 500, timeoutMillis = 1500)
         engine = null
+        runBlocking(Dispatchers.IO) {
+            withTimeoutOrNull(2_000L) {
+                logScope.coroutineContext[Job]?.children?.toList()?.joinAll()
+            }
+        }
         logScope.cancel()
     }
 
