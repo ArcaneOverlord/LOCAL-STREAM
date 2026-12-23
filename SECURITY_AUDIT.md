@@ -20,6 +20,8 @@ This document records source-level findings and their current remediation state.
 | Master key always visible in Keys UI | Medium | [x] Master key is masked by default and requires an explicit reveal; copy remains a deliberate action | Mask/reveal UX remains a separate UI hardening item |
 | Query key audit redaction | Medium | [x] Query keys are no longer accepted; persisted audit paths strip query strings | Assert no secret material in all audit fields |
 
+- [x] Kotlin serialization compiler plugin is enabled; generated serializers are covered by JVM round-trip tests. This addresses the runtime failure mode where Ktor could not serialize API DTOs and return HTTP 500 for tree/error responses.
+
 ## Phase 2/3 reliability corrections
 
 - [x] Upload rejects a null SAF output stream and does not report success unless writing and closing complete.
