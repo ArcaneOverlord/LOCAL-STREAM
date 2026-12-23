@@ -31,11 +31,14 @@ For every item, keep implementation status separate from verification status. A 
 - [x] Attempts to persist READ and WRITE URI grants; records actual persisted write grant.
 - [x] DocumentsContract cursor-based recursive indexing with depth cap.
 - [x] SAF-backed InputStream source; media stream path uses 64 KiB buffers.
-- [~] PathGuard rejects common traversal, null bytes, backslashes and malformed percent escapes, but normalizes leading/repeated slashes and does not reject encoded separators as its comment claims. URLDecoder also treats plus as a space. Add adversarial tests and define canonical URL-decoding rules.
+- [x] PathGuard treats Ktor path values as already decoded, preserves literal plus signs, and rejects absolute paths, dot/empty segments, backslashes, null bytes, drive/scheme prefixes and ambiguous encoded separators/percent chains.
+- [x] JVM adversarial tests cover traversal, encoded separators, double encoding, absolute paths, malformed path shapes, Unicode and literal plus signs.
+- [x] SAF scans enforce depth, 5,000-entry, 2 GiB metadata-size and 15-second budgets, check coroutine cancellation and report truncation reasons.
+- [x] Hosted tree listing is paginated (200 default / 500 maximum) and indicates when a bounded scan is partial.
 - [x] AndroidX instrumentation runner and local JUnit XML RunListener are configured; report is stored under the app-specific external files directory and mirrored to Logcat. See [LOCAL_INSTRUMENTATION_TESTING.md](docs/LOCAL_INSTRUMENTATION_TESTING.md).
 - [x] Safe instrumentation smoke tests cover target-context access and temporary cache-file round-trip/cleanup only.
-- [?] Physical-device instrumentation execution, XML retrieval through aShell/Shizuku and LogFox inspection are not yet recorded; do not mark device validation verified until completed.
-- [~] Recursive scan has a depth cap but no maximum entry count, byte budget, cancellation, pagination or cache. Large trees can consume substantial memory/CPU.
+- [✓] Physical-device instrumentation executed on vivo I2217 / Android 16 (API 36), commit f2d2617033c2d8a126864f672a58c3d3ca27b16b: 2 smoke tests passed, 0 failed/skipped; XML report retrieved and LOCAL_STREAM_TEST lifecycle/report events inspected in LogFox (22 Dec 2026).
+- [x] Bounded recursive scans and paginated tree responses are implemented. Persistent indexing/cache is not part of this change; each page request performs a fresh bounded SAF scan.
 
 ## Phase 2 — Ktor server and foreground service
 - [x] Embedded Ktor CIO server bound to 0.0.0.0.
@@ -100,7 +103,7 @@ For every item, keep implementation status separate from verification status. A 
 ## Bonus B6 — Hosted web UI and analytics
 - [x] GET / serves an embedded HTML share browser.
 - [x] UI supports manually entering a share ID, filtering entries, bundle, stream and download actions.
-- [~] No share-discovery/share-switcher control; user must know and enter the ID.
+- [~] No remote share discovery/share-switcher control; users copy a Share ID from the Android Shares tab and enter it in the hosted page.
 - [~] Analytics counters exist in server memory (activeStreams and totalBytesServed) but are not exposed through a status API or surfaced in the UI.
 - [~] Shares UI exposes only an Edit root rule flow; policy engine/data model support path rules, but no file/folder-specific rule editor is exposed.
 - [~] Key UI creates keys with null share scope and a fixed 24-hour TTL; it does not expose share scoping, custom expiry or max-use configuration.
