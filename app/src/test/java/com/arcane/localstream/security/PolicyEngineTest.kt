@@ -97,6 +97,34 @@ class PolicyEngineTest {
         assertEquals("DENY_AUTH", (decision as PolicyDecision.Deny).code)
     }
 
+    @Test fun validShareScopedKeyAuthorizesOnlyItsShare() {
+        val token = "scope-token"
+        val salt = "00112233445566778899aabbccddeeff"
+        val key = ApiKeyEntity(
+            id = "scoped1", label = "scoped", keyHash = KeyCrypto.hashToken(token, salt),
+            saltHex = salt, scopeShareId = share.id, createdAtEpochMs = 1L
+        )
+        val privateRule = rule("", visibility = Visibility.PRIVATE, key = KeyPolicy.SCOPED_KEY)
+        val allowed = engine.evaluate(
+            share, "a.txt", RequestedAction.READ_META, listOf(privateRule), listOf(key),
+            AuthContext(token, null, nowEpochMs = 10_000L)
+        )
+        assertTrue(allowed is PolicyDecision.Allow)
+
+        val otherShare = share.copy(id = "another_share")
+        val denied = engine.evaluate(
+            otherShare, "a.txt", RequestedAction.READ_META, listOf(privateRule.copy(shareId = otherShare.id)),
+            listOf(key), AuthContext(token, null, nowEpochMs = 10_000L)
+        )
+        assertEquals("DENY_AUTH", (denied as PolicyDecision.Deny).code)
+    }
+
+    @Test fun hiddenPathRequiresAuthenticationEvenWithNoKeyPolicy() {
+        val hidden = rule("", visibility = Visibility.HIDDEN, key = KeyPolicy.NO_KEY)
+        val denied = engine.evaluate(share, "secret.txt", RequestedAction.STREAM_INLINE, listOf(hidden), emptyList(), noAuth)
+        assertEquals("DENY_AUTH", (denied as PolicyDecision.Deny).code)
+    }
+
     @Test fun disabledShareIsNotDiscoverable() {
         val disabled = share.copy(isEnabled = false)
         val decision = engine.evaluate(disabled, "", RequestedAction.LIST_TREE, emptyList(), emptyList(), noAuth)
