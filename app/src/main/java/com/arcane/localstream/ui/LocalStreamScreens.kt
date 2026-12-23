@@ -241,7 +241,7 @@ fun LocalStreamApp(
     }
 
     if (state.showQrSheet) {
-        val qrPayload = state.masterKeyPlaintext?.let { "$primaryUrl/?key=$it" } ?: primaryUrl
+        val qrPayload = primaryUrl
         QrShareSheetDialog(
             payload = qrPayload,
             onCopy = { clipboard.setText(AnnotatedString(qrPayload)) },
@@ -728,11 +728,14 @@ private fun SharesRulesTab(
 private fun KeysManagerTab(
     state: DashboardUiState,
     onCopy: (String) -> Unit,
-    onCreateScopedKey: (String, String?, Long?) -> Unit,
+    onCreateScopedKey: (String, String?, Long?, Int?) -> Unit,
     onDismissGenerated: () -> Unit,
     onRevoke: (String) -> Unit
 ) {
     var labelInput by remember { mutableStateOf("") }
+    var scopeInput by remember { mutableStateOf("") }
+    var ttlHoursInput by remember { mutableStateOf("24") }
+    var maxUsesInput by remember { mutableStateOf("") }
     var revealMasterKey by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -770,25 +773,51 @@ private fun KeysManagerTab(
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = labelInput,
                     onValueChange = { labelInput = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("New key label") },
                     singleLine = true
                 )
+                OutlinedTextField(
+                    value = scopeInput,
+                    onValueChange = { scopeInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Share ID scope (blank = all shares)") },
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = ttlHoursInput,
+                        onValueChange = { ttlHoursInput = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Expiry hours (0 = never)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = maxUsesInput,
+                        onValueChange = { maxUsesInput = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Max uses (blank = unlimited)") },
+                        singleLine = true
+                    )
+                }
                 Button(
                     onClick = {
-                        onCreateScopedKey(labelInput, null, 24L)
+                        val ttl = ttlHoursInput.toLongOrNull()?.takeIf { it > 0L }
+                        val maxUses = maxUsesInput.toIntOrNull()?.takeIf { it > 0 }
+                        onCreateScopedKey(labelInput, scopeInput.trim().ifBlank { null }, ttl, maxUses)
                         labelInput = ""
+                        scopeInput = ""
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ObsidianTokens.Primary,
                         contentColor = ObsidianTokens.OnPrimary
                     )
                 ) {
-                    Text("Create")
+                    Text("Create key")
                 }
             }
         }
