@@ -27,6 +27,31 @@ class LocalStreamStore private constructor(context: Context) {
     suspend fun getShare(shareId: String): ShareEntity? =
         _shares.value.firstOrNull { it.id == shareId }
 
+    suspend fun getShares(): List<ShareEntity> = _shares.value.toList()
+
+    /**
+     * Removes every app registration for the exact SAF tree URI, together with its
+     * path rules and share-scoped keys. This never calls DocumentsContract.deleteDocument
+     * and therefore never deletes the user's folder or its contents.
+     */
+    suspend fun deleteSharesForTreeUri(treeUri: String): Int {
+        val removedIds = _shares.value.filter { it.treeUri == treeUri }.map { it.id }.toSet()
+        if (removedIds.isEmpty()) return 0
+
+        val updatedShares = _shares.value.filterNot { it.id in removedIds }
+        val updatedRules = _rules.value.filterNot { it.shareId in removedIds }
+        _shares.value = updatedShares
+        _rules.value = updatedRules
+        saveShares(updatedShares)
+        saveRules(updatedRules)
+        synchronized(keyMutationLock) {
+            val updatedKeys = _keys.value.filterNot { it.scopeShareId in removedIds }
+            _keys.value = updatedKeys
+            saveKeys(updatedKeys)
+        }
+        return removedIds.size
+    }
+
     suspend fun upsertShare(share: ShareEntity) {
         val updated = listOf(share) + _shares.value.filterNot { it.id == share.id }
         _shares.value = updated
