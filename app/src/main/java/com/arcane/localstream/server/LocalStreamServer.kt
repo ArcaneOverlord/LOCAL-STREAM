@@ -116,6 +116,7 @@ class LocalStreamServer(
     val totalBytesServed = AtomicLong(0L)
 
     private data class RateWindow(val windowStartMs: Long, val count: Int)
+    private class UploadTooLargeException : Exception()
     private val clientRateWindows = ConcurrentHashMap<String, RateWindow>()
     private val maxRequestsPerMinute = 240
     private val activeUploads = AtomicInteger(0)
@@ -345,22 +346,6 @@ class LocalStreamServer(
                         masterKey
                     ) ?: return@post
 
-                    if (!share.hasPersistableWrite) {
-                        recordAudit(call, shareId, 403, 0L, "NO_SAF_WRITE_GRANT")
-                        return@post call.respond(
-                            HttpStatusCode.Forbidden,
-                            ErrorResponseDto("NO_SAF_WRITE_GRANT", "SAF persistable write permission not granted")
-                        )
-                    }
-                    val rules = store.getRulesForShare(share.id)
-                    val effectiveRule = policyEngine.resolveEffectiveRule(share, guarded.normalizedPath, rules)
-                    if (!effectiveRule.allowWrite) {
-                        recordAudit(call, shareId, 403, 0L, "WRITE_NOT_ALLOWED")
-                        return@post call.respond(
-                            HttpStatusCode.Forbidden,
-                            ErrorResponseDto("WRITE_NOT_ALLOWED", "Write policy is disabled for this path")
-                        )
-                    }
                     if (decision is PolicyDecision.Deny) {
                         recordAudit(call, shareId, decision.httpStatus, 0L, decision.code)
                         return@post call.respond(
@@ -368,46 +353,79 @@ class LocalStreamServer(
                             ErrorResponseDto(decision.code, decision.reason)
                         )
                     }
+                    val declaredLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                    if (declaredLength != null && declaredLength > maxUploadBytes) {
+                        recordAudit(call, shareId, 413, 0L, "UPLOAD_TOO_LARGE")
+                        return@post call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponseDto("UPLOAD_TOO_LARGE", "Maximum upload size is 100 MiB"))
+                    }
+                    if (activeUploads.incrementAndGet() > maxConcurrentUploads) {
+                        activeUploads.decrementAndGet()
+                        return@post call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponseDto("UPLOAD_BUSY", "Too many uploads are active"))
+                    }
 
-                    val fileName = guarded.normalizedPath.substringAfterLast('/')
-                    val parentRel = guarded.normalizedPath.substringBeforeLast('/', "")
-                    val parentUri = if (parentRel.isBlank()) {
-                        DocumentsContract.buildDocumentUriUsingTree(
-                            Uri.parse(share.treeUri),
-                            DocumentsContract.getTreeDocumentId(Uri.parse(share.treeUri))
-                        )
-                    } else {
-                        safIndexer.resolveDocumentUri(Uri.parse(share.treeUri), parentRel)
-                    } ?: return@post call.respond(
-                        HttpStatusCode.NotFound,
-                        ErrorResponseDto("PARENT_NOT_FOUND", "Target parent directory not found")
-                    )
-
-                    val mime = call.request.headers[HttpHeaders.ContentType] ?: "application/octet-stream"
-                    val targetUri = withContext(Dispatchers.IO) {
-                        DocumentsContract.createDocument(context.contentResolver, parentUri, mime, fileName)
-                    } ?: return@post call.respond(
-                        HttpStatusCode.InternalServerError,
-                        ErrorResponseDto("CREATE_FAILED", "Failed to create document via SAF")
-                    )
-
+                    var targetUri: Uri? = null
                     var written = 0L
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(targetUri, "wt")?.use { out ->
-                            call.receiveStream().use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) {
-                                    val r = input.read(buf)
-                                    if (r <= 0) break
-                                    out.write(buf, 0, r)
-                                    written += r
+                    try {
+                        val fileName = guarded.normalizedPath.substringAfterLast('/')
+                        val parentRel = guarded.normalizedPath.substringBeforeLast('/', "")
+                        val parentUri = if (parentRel.isBlank()) {
+                            DocumentsContract.buildDocumentUriUsingTree(
+                                Uri.parse(share.treeUri),
+                                DocumentsContract.getTreeDocumentId(Uri.parse(share.treeUri))
+                            )
+                        } else {
+                            safIndexer.resolveDocumentUri(Uri.parse(share.treeUri), parentRel)
+                        } ?: return@post call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorResponseDto("PARENT_NOT_FOUND", "Target parent directory not found")
+                        )
+
+                        val mime = call.request.headers[HttpHeaders.ContentType] ?: "application/octet-stream"
+                        targetUri = withContext(Dispatchers.IO) {
+                            DocumentsContract.createDocument(context.contentResolver, parentUri, mime, fileName)
+                        } ?: return@post call.respond(
+                            HttpStatusCode.InternalServerError,
+                            ErrorResponseDto("CREATE_FAILED", "Failed to create document via SAF")
+                        )
+
+                        withTimeout(120_000L) {
+                            withContext(Dispatchers.IO) {
+                                val output = context.contentResolver.openOutputStream(targetUri!!, "wt")
+                                    ?: throw IllegalStateException("SAF provider did not open an output stream")
+                                output.use { out ->
+                                    call.receiveStream().use { input ->
+                                        val buffer = ByteArray(64 * 1024)
+                                        while (true) {
+                                            val count = input.read(buffer)
+                                            if (count < 0) break
+                                            if (count == 0) continue
+                                            if (written > maxUploadBytes - count) {
+                                                throw UploadTooLargeException()
+                                            }
+                                            out.write(buffer, 0, count)
+                                            written += count
+                                        }
+                                        out.flush()
+                                    }
                                 }
                             }
                         }
+                        recordAudit(call, shareId, 201, written, "UPLOAD_OK")
+                        call.respond(HttpStatusCode.Created, StatusDto("UPLOADED", "Uploaded $written bytes", guarded.normalizedPath))
+                    } catch (_: UploadTooLargeException) {
+                        targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
+                        recordAudit(call, shareId, 413, written, "UPLOAD_TOO_LARGE")
+                        call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponseDto("UPLOAD_TOO_LARGE", "Maximum upload size is 100 MiB"))
+                    } catch (error: Throwable) {
+                        targetUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }
+                        Log.e("LOCAL_STREAM_SERVER", "Upload failed for share=$shareId", error)
+                        recordAudit(call, shareId, 500, written, "UPLOAD_FAILED")
+                        if (!call.response.isCommitted) {
+                            call.respond(HttpStatusCode.InternalServerError, ErrorResponseDto("UPLOAD_FAILED", "Upload failed; incomplete file was removed when possible"))
+                        }
+                    } finally {
+                        activeUploads.decrementAndGet()
                     }
-
-                    recordAudit(call, shareId, 201, written, "UPLOAD_OK")
-                    call.respond(HttpStatusCode.Created, StatusDto("UPLOADED", "Uploaded $written bytes", guarded.normalizedPath))
                 }
 
                 delete("/api/v1/item/{shareId}/{path...}") {
