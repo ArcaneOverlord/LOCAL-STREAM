@@ -791,7 +791,7 @@ private fun KeysManagerTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = ttlHoursInput,
-                        onValueChange = { ttlHoursInput = it.filter(Char::isDigit) },
+                        onValueChange = { ttlHoursInput = it.filter { char -> char.isDigit() } },
                         modifier = Modifier.weight(1f),
                         label = { Text("Expiry hours (0 = never)") },
                         singleLine = true
