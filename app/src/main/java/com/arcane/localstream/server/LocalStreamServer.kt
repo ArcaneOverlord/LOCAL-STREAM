@@ -32,7 +32,6 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.autohead.AutoHeadResponse
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receiveStream
@@ -49,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -126,18 +126,6 @@ class LocalStreamServer(
         engine = embeddedServer(CIO, host = host, port = port) {
             install(PartialContent)
             install(AutoHeadResponse)
-            install(CORS) {
-                anyHost()
-                allowHeader(HttpHeaders.Authorization)
-                allowHeader("X-API-Key")
-                allowHeader(HttpHeaders.Range)
-                exposeHeader(HttpHeaders.ContentRange)
-                exposeHeader(HttpHeaders.AcceptRanges)
-                allowMethod(HttpMethod.Get)
-                allowMethod(HttpMethod.Head)
-                allowMethod(HttpMethod.Post)
-                allowMethod(HttpMethod.Delete)
-            }
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true; prettyPrint = false })
             }
@@ -147,7 +135,7 @@ class LocalStreamServer(
                     if (!call.response.isCommitted) {
                         call.respond(
                             HttpStatusCode.InternalServerError,
-                            ErrorResponseDto("INTERNAL_ERROR", cause.message ?: "Unexpected server error")
+                            ErrorResponseDto("INTERNAL_ERROR", "Unexpected server error")
                         )
                     }
                 }
@@ -187,8 +175,7 @@ class LocalStreamServer(
                     val auth = AuthContext(extractApiKey(call), masterKey)
 
                     val visibleItems = scan.entries.filter { entry ->
-                        val effectiveRule = policyEngine.resolveEffectiveRule(share, entry.relativePath, rules)
-                        if (effectiveRule.visibility == Visibility.HIDDEN) false else {
+                        runCatching {
                             policyEngine.evaluate(
                                 share = share,
                                 rawRelativePath = entry.relativePath,
@@ -197,7 +184,7 @@ class LocalStreamServer(
                                 activeKeys = activeKeys,
                                 auth = auth
                             ) is PolicyDecision.Allow
-                        }
+                        }.getOrDefault(false)
                     }
                     val pageItems = visibleItems.drop(offset).take(limit).map {
                         TreeItemDto(
@@ -306,9 +293,20 @@ class LocalStreamServer(
                     sb.appendLine("# Share: ${share.alias} (${share.id})")
                     sb.appendLine("Files: ${scan.totalFiles} | Dirs: ${scan.totalDirectories} | Bytes: ${scan.totalBytes}")
                     sb.appendLine()
+                    val activeKeys = store.getActiveKeys()
+                    val auth = AuthContext(extractApiKey(call), masterKey)
                     for (entry in scan.entries) {
-                        val rule = policyEngine.resolveEffectiveRule(share, entry.relativePath, rules)
-                        if (rule.visibility == Visibility.HIDDEN) continue
+                        val allowed = runCatching {
+                            policyEngine.evaluate(
+                                share = share,
+                                rawRelativePath = entry.relativePath,
+                                action = RequestedAction.READ_META,
+                                rules = rules,
+                                activeKeys = activeKeys,
+                                auth = auth
+                            ) is PolicyDecision.Allow
+                        }.getOrDefault(false)
+                        if (!allowed) continue
                         val tag = if (entry.isDirectory) "[DIR]" else "[FILE ${entry.sizeBytes}B]"
                         sb.appendLine("- $tag `${entry.relativePath}` (${entry.mimeType})")
                     }
@@ -339,7 +337,7 @@ class LocalStreamServer(
                         call,
                         shareId,
                         guarded.normalizedPath,
-                        RequestedAction.STREAM_INLINE,
+                        RequestedAction.UPLOAD_WRITE,
                         masterKey
                     ) ?: return@post
 
@@ -429,7 +427,7 @@ class LocalStreamServer(
                         call,
                         shareId,
                         guarded.normalizedPath,
-                        RequestedAction.STREAM_INLINE,
+                        RequestedAction.DELETE_ITEM,
                         masterKey
                     ) ?: return@delete
 
@@ -484,6 +482,7 @@ class LocalStreamServer(
     fun stop() {
         engine?.stop(gracePeriodMillis = 500, timeoutMillis = 1500)
         engine = null
+        logScope.cancel()
     }
 
     private suspend fun checkRateLimit(call: ApplicationCall): Boolean {
