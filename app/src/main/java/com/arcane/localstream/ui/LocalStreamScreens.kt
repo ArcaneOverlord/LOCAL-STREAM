@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -642,7 +641,7 @@ private fun SharesRulesTab(
                             Text(share.id, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = ObsidianTokens.Secondary)
                         }
                         IconButton(onClick = { onCopyShareId(share.id) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy share ID", tint = ObsidianTokens.Secondary)
+                            Text("COPY", style = MaterialTheme.typography.labelSmall, color = ObsidianTokens.Secondary)
                         }
                     }
                     OutlinedButton(
