@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 data class SafScanLimits(
     val maxDepth: Int = 32,
     val maxEntries: Int = 5_000,
-    val maxTotalBytes: Long = 2L * 1024L * 1024L * 1024L,
+    val maxTotalBytes: Long = 100L * 1024L * 1024L * 1024L,
     val maxDurationMs: Long = 15_000L
 ) {
     init {
