@@ -1,6 +1,6 @@
 # Dependencies — Local Stream
 
-This is the declared build configuration, not a resolved dependency lockfile.
+This is the declared build configuration, not a resolved dependency lockfile. PR #9 removes the inactive Room backend and wildcard CORS module.
 
 ## Platform and build
 | Item | Declared value |
@@ -33,10 +33,8 @@ Gradle wrapper distribution is defined in gradle/wrapper/gradle-wrapper.properti
 | Ktor Partial Content | 3.0.3 | HTTP Range |
 | Ktor Auto Head Response | 3.0.3 | HEAD support |
 | Ktor Status Pages | 3.0.3 | Error mapping |
-| Ktor CORS | 3.0.3 | Cross-origin policy |
 | Ktor Content Negotiation | 3.0.3 | JSON negotiation |
 | Ktor Kotlinx JSON | 3.0.3 | JSON serialization |
-| Room Runtime / KTX | 2.7.0 | Local database |
 | AndroidX Security Crypto | 1.1.0-alpha06 | Security helper; confirm call sites |
 | ZXing Core | 3.5.3 | QR encoding |
 | JUnit | 4.13.2 | Unit test support |
@@ -44,10 +42,10 @@ Gradle wrapper distribution is defined in gradle/wrapper/gradle-wrapper.properti
 | Espresso Core | 3.6.1 | UI test support |
 
 ## Configuration cautions
-- Room compiler and KSP plugin/dependency are commented out in app/build.gradle.kts. LocalStreamStore reflectively checks for LocalStreamDatabase_Impl and falls back to SharedPreferences JSON when absent. Verify generated code before relying on Room.
+- Persistence is explicitly SharedPreferences JSON. The former Room/KSP path was not active in the configured build and its unused entities/DAO/database/runtime dependencies were removed.
 - Kotlin serialization Gradle plugin alias is commented out. The JSON runtime is declared; confirm compiler-plugin needs for any @Serializable models.
 - AndroidX versions in libs.versions.toml are old relative to AGP/Kotlin. Validate dependency resolution, Compose compatibility and AndroidIDE/Code On The Go sync before upgrades.
-- Release minification is enabled. Check reflection-based Room discovery and serialization under R8; maintain ProGuard rules.
+- Release minification is enabled. Verify serialization and hosted-server behavior under R8 before release.
 - Release signing is conditional on root release.properties. Never commit signing credentials or keystore files.
 - Packaging excludes, pickFirsts and merges exist for Kotlin Multiplatform metadata. Do not remove without reproducing the original packaging issue.
 
