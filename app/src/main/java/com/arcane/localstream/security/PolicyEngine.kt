@@ -56,7 +56,7 @@ class PolicyEngine {
                 }
             }
             RequestedAction.DOWNLOAD_ATTACHMENT -> {
-                if (!rule.allowRead || rule.downloadPolicy == DownloadPolicy.NONE || rule.downloadPolicy == DownloadPolicy.STREAM_ONLY) {
+                if (!rule.allowRead || rule.downloadPolicy != DownloadPolicy.ALL) {
                     return PolicyDecision.Deny(403, "DENY_DOWNLOAD", "Attachment download disabled by policy")
                 }
             }
@@ -82,7 +82,7 @@ class PolicyEngine {
                 effectiveRulePath = normalizedPath,
                 matchedKeyId = null,
                 allowAttachment = action == RequestedAction.DOWNLOAD_ATTACHMENT &&
-                    rule.downloadPolicy in setOf(DownloadPolicy.ALL, DownloadPolicy.SELECTED)
+                    rule.downloadPolicy == DownloadPolicy.ALL
             )
         }
 
