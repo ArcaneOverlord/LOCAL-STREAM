@@ -42,6 +42,7 @@ This roadmap separates source implementation from test and device verification. 
 
 - [x] Embedded Ktor CIO server bound to the LAN interface; foreground service, StateFlow status, persistent notification Stop action and wake/Wi-Fi locks.
 - [x] Routes: hosted UI, tree/meta APIs, stream, attachment download, bundle, upload and delete.
+- [x] Kotlin serialization compiler plugin is enabled for Ktor JSON DTOs; JVM round-trip tests cover tree and error response serializers.
 - [x] PartialContent and AutoHeadResponse support; stream body uses bounded 64 KiB reads and closes provider streams.
 - [x] StatusPages logs internal exception detail to Logcat and returns a generic client error without exposing exception messages.
 - [x] API credentials accepted in Authorization: Bearer or X-API-Key headers; query-string key authentication removed.
