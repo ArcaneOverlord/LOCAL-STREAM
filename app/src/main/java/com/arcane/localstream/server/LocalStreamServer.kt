@@ -137,7 +137,7 @@ class LocalStreamServer(
             }
             install(StatusPages) {
                 exception<Throwable> { call, cause ->
-                    Log.e("LOCAL_STREAM_SERVER", "Unhandled request failure: ${call.request.local.method.value} ${call.request.local.uri}", cause)
+                    Log.e("LOCAL_STREAM_SERVER", "Unhandled request failure: ${call.request.local.method.value} ${call.request.local.uri.substringBefore('?')}", cause)
                     if (!call.response.isCommitted) {
                         call.respond(
                             HttpStatusCode.InternalServerError,
@@ -295,14 +295,10 @@ class LocalStreamServer(
 
                     val scan = safIndexer.scanTree(Uri.parse(share.treeUri))
                     val rules = store.getRulesForShare(share.id)
-                    val sb = StringBuilder()
-                    sb.appendLine("# Share: ${share.alias} (${share.id})")
-                    sb.appendLine("Files: ${scan.totalFiles} | Dirs: ${scan.totalDirectories} | Bytes: ${scan.totalBytes}")
-                    sb.appendLine()
                     val activeKeys = store.getActiveKeys()
                     val auth = AuthContext(extractApiKey(call), masterKey)
-                    for (entry in scan.entries) {
-                        val allowed = runCatching {
+                    val visibleEntries = scan.entries.filter { entry ->
+                        runCatching {
                             policyEngine.evaluate(
                                 share = share,
                                 rawRelativePath = entry.relativePath,
@@ -312,7 +308,16 @@ class LocalStreamServer(
                                 auth = auth
                             ) is PolicyDecision.Allow
                         }.getOrDefault(false)
-                        if (!allowed) continue
+                    }
+                    val visibleFiles = visibleEntries.filterNot { it.isDirectory }
+                    val visibleDirs = visibleEntries.count { it.isDirectory }
+                    val visibleBytes = visibleFiles.sumOf { it.sizeBytes }
+                    val sb = StringBuilder()
+                    sb.appendLine("# Share: ${share.alias} (${share.id})")
+                    sb.appendLine("Files: ${visibleFiles.size} | Dirs: $visibleDirs | Bytes: $visibleBytes")
+                    if (scan.isTruncated) sb.appendLine("Scan truncated: ${scan.truncationReason ?: "safety limit"}")
+                    sb.appendLine()
+                    for (entry in visibleEntries) {
                         val tag = if (entry.isDirectory) "[DIR]" else "[FILE ${entry.sizeBytes}B]"
                         sb.appendLine("- $tag `${entry.relativePath}` (${entry.mimeType})")
                     }
