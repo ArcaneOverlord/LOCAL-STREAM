@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -215,7 +216,8 @@ fun LocalStreamApp(
                     onAddFolder = onRequestAddFolder,
                     onSelectShare = viewModel::loadRulesForShare,
                     onToggleShare = viewModel::toggleShareEnabled,
-                    onSaveRule = viewModel::saveRule
+                    onSaveRule = viewModel::saveRule,
+                    onCopyShareId = { clipboard.setText(AnnotatedString(it)) }
                 )
                 AppTab.KEYS -> KeysManagerTab(
                     state = state,
@@ -566,7 +568,8 @@ private fun SharesRulesTab(
     onAddFolder: () -> Unit,
     onSelectShare: (String) -> Unit,
     onToggleShare: (ShareEntity) -> Unit,
-    onSaveRule: (AccessRuleEntity) -> Unit
+    onSaveRule: (AccessRuleEntity) -> Unit,
+    onCopyShareId: (String) -> Unit
 ) {
     var activeShare by remember { mutableStateOf<ShareEntity?>(null) }
 
@@ -595,6 +598,14 @@ private fun SharesRulesTab(
             }
         }
 
+        item {
+            Text(
+                "Add a folder here, then copy its Share ID into the hosted browser. New shares are private and normally require the Master key from the Keys tab.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ObsidianTokens.OnSurfaceVariant
+            )
+        }
+
         items(shares, key = { it.id }) { share ->
             Surface(
                 color = ObsidianTokens.SurfaceContainerLow,
@@ -620,6 +631,19 @@ private fun SharesRulesTab(
                             )
                         }
                         Switch(checked = share.isEnabled, onCheckedChange = { onToggleShare(share) })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Share ID", style = MaterialTheme.typography.labelSmall, color = ObsidianTokens.Outline)
+                            Text(share.id, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = ObsidianTokens.Secondary)
+                        }
+                        IconButton(onClick = { onCopyShareId(share.id) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy share ID", tint = ObsidianTokens.Secondary)
+                        }
                     }
                     OutlinedButton(
                         onClick = {
