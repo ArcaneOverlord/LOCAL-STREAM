@@ -805,8 +805,38 @@ class LocalStreamServer(
             let currentShare = '';
             let nextOffset = null;
             const pageSize = 200;
-            function qKey(){ const k = document.getElementById('api-key').value.trim(); return k ? '&key=' + encodeURIComponent(k) : ''; }
-            function qKeyFirst(){ const k = document.getElementById('api-key').value.trim(); return k ? '?key=' + encodeURIComponent(k) : ''; }
+            function requestHeaders(){
+              const key = document.getElementById('api-key').value.trim();
+              return key ? { 'Authorization': 'Bearer ' + key } : {};
+            }
+            function fileUrl(action, relativePath){
+              const encodedPath = relativePath.split('/').map(encodeURIComponent).join('/');
+              return '/' + action + '/' + encodeURIComponent(currentShare) + '/' + encodedPath;
+            }
+            async function openFile(action, relativePath, saveAs){
+              const status = document.getElementById('status');
+              status.textContent = saveAs ? 'Preparing download...' : 'Opening stream...';
+              try {
+                const response = await fetch(fileUrl(action, relativePath), { headers: requestHeaders() });
+                if(!response.ok){ status.textContent = showHttpError(response.status); return; }
+                const blob = await response.blob();
+                const objectUrl = URL.createObjectURL(blob);
+                if(saveAs){
+                  const link = document.createElement('a');
+                  link.href = objectUrl;
+                  link.download = relativePath.split('/').pop() || 'download';
+                  document.body.appendChild(link);
+                  link.click();
+                  link.remove();
+                } else {
+                  window.open(objectUrl, '_blank', 'noopener');
+                }
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+                status.textContent = saveAs ? 'Download ready.' : 'Stream opened.';
+              } catch(_error) {
+                status.textContent = 'Transfer failed. Check the server connection and try again.';
+              }
+            }
             function showHttpError(status){
               if(status === 401 || status === 403) return 'Access denied. Check the Share ID and access key; shares are private by default.';
               if(status === 404) return 'Share not found. Check that the Share ID was copied from the app.';
@@ -829,7 +859,7 @@ class LocalStreamServer(
               const offset = reset ? 0 : nextOffset;
               try {
                 const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) +
-                  '&offset=' + offset + '&limit=' + pageSize + qKey());
+                  '&offset=' + offset + '&limit=' + pageSize, { headers: requestHeaders() });
                 if(!res.ok){
                   let detail = '';
                   try {
@@ -872,26 +902,41 @@ class LocalStreamServer(
                 size.textContent = String(item.sizeBytes);
                 const actions = document.createElement('td');
                 if(!item.isDirectory){
-                  const encodedPath = item.relativePath.split('/').map(encodeURIComponent).join('/');
-                  const stream = document.createElement('a');
-                  stream.href = '/stream/' + encodeURIComponent(currentShare) + '/' + encodedPath + qKeyFirst();
-                  stream.target = '_blank';
-                  stream.rel = 'noopener noreferrer';
+                  const stream = document.createElement('button');
+                  stream.type = 'button';
                   stream.textContent = 'Stream';
-                  const download = document.createElement('a');
-                  download.href = '/download/' + encodeURIComponent(currentShare) + '/' + encodedPath + qKeyFirst();
-                  download.rel = 'noopener noreferrer';
+                  stream.addEventListener('click', () => openFile('stream', item.relativePath, false));
+                  const download = document.createElement('button');
+                  download.type = 'button';
                   download.textContent = 'Download';
+                  download.addEventListener('click', () => openFile('download', item.relativePath, true));
                   actions.append(stream, download);
                 }
                 row.append(name, type, size, actions);
                 tbody.appendChild(row);
               }
             }
-            function openBundle(){
+            async function openBundle(){
               const shareId = document.getElementById('share-id').value.trim();
               if(!shareId){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
-              window.open('/bundle/' + encodeURIComponent(shareId) + qKeyFirst(), '_blank', 'noopener');
+              const status = document.getElementById('status');
+              status.textContent = 'Preparing bundle...';
+              try {
+                const response = await fetch('/bundle/' + encodeURIComponent(shareId), { headers: requestHeaders() });
+                if(!response.ok){ status.textContent = showHttpError(response.status); return; }
+                const blob = await response.blob();
+                const objectUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = 'local-stream-' + shareId + '-bundle.txt';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+                status.textContent = 'Bundle download ready.';
+              } catch(_error) {
+                status.textContent = 'Bundle request failed. Check the server connection and try again.';
+              }
             }
           </script>
         </body>
