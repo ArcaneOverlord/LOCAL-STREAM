@@ -733,6 +733,7 @@ private fun KeysManagerTab(
     onRevoke: (String) -> Unit
 ) {
     var labelInput by remember { mutableStateOf("") }
+    var revealMasterKey by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -750,14 +751,19 @@ private fun KeysManagerTab(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Master key (Keystore-backed)", style = MaterialTheme.typography.titleMedium, color = ObsidianTokens.OnSurface)
                     Text(
-                        text = state.masterKeyPlaintext ?: "Unavailable",
+                        text = state.masterKeyPlaintext?.let { if (revealMasterKey) it else "••••••••••••••••••••" } ?: "Unavailable",
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall,
                         color = ObsidianTokens.Secondary
                     )
                     state.masterKeyPlaintext?.let { mk ->
-                        OutlinedButton(onClick = { onCopy(mk) }) {
-                            Text("Copy master key")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { revealMasterKey = !revealMasterKey }) {
+                                Text(if (revealMasterKey) "Hide master key" else "Reveal master key")
+                            }
+                            OutlinedButton(onClick = { onCopy(mk) }) {
+                                Text("Copy master key")
+                            }
                         }
                     }
                 }
