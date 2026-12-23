@@ -50,6 +50,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -117,6 +118,9 @@ class LocalStreamServer(
     private data class RateWindow(val windowStartMs: Long, val count: Int)
     private val clientRateWindows = ConcurrentHashMap<String, RateWindow>()
     private val maxRequestsPerMinute = 240
+    private val activeUploads = AtomicInteger(0)
+    private val maxConcurrentUploads = 2
+    private val maxUploadBytes = 100L * 1024L * 1024L
 
     fun start(host: String = "0.0.0.0", port: Int = 8080) {
         if (engine != null) return
@@ -488,6 +492,10 @@ class LocalStreamServer(
     private suspend fun checkRateLimit(call: ApplicationCall): Boolean {
         val ip = call.request.local.remoteAddress
         val now = System.currentTimeMillis()
+        if (clientRateWindows.size > 4096) {
+            val staleBefore = now - 120_000L
+            clientRateWindows.entries.removeAll { it.value.windowStartMs < staleBefore }
+        }
         var allowed = true
         clientRateWindows.compute(ip) { _, prev ->
             if (prev == null || now - prev.windowStartMs >= 60_000L) {
@@ -634,6 +642,7 @@ class LocalStreamServer(
             val matched = activeKeys.firstOrNull { key ->
                 key.isActive &&
                     (key.expiresAtEpochMs == null || key.expiresAtEpochMs > now) &&
+                    (key.maxUses == null || key.usesCount < key.maxUses) &&
                     (key.scopeShareId == null || key.scopeShareId == share.id) &&
                     KeyCrypto.verifyToken(providedKey, key.saltHex, key.keyHash)
             }
