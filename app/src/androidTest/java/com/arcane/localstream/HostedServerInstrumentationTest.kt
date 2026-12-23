@@ -37,6 +37,18 @@ class HostedServerInstrumentationTest {
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
+    private fun responseHeader(port: Int, path: String, name: String): String? {
+        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = 3_000
+            connection.responseCode
+            connection.getHeaderField(name)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+
     @Test
     fun hostedPageServesBrowserAndDownloadControls() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -60,6 +72,8 @@ class HostedServerInstrumentationTest {
             assertEquals(200, script.first)
             assertTrue(script.second.contains("Download"))
             assertTrue(script.second.contains("Authorization"))
+            assertFalse(script.second.contains("innerHTML"))
+            assertTrue(responseHeader(port, "/", "Content-Security-Policy")?.contains("script-src") == true)
             val css = request(port, "/app.css")
             assertEquals(200, css.first)
         } finally {
