@@ -33,6 +33,10 @@ class PolicyEngine {
         val normalizedPath = guarded.normalizedPath
         val rule = resolveEffectiveRule(share, normalizedPath, rules)
 
+        if (rule.visibility != Visibility.PUBLIC && rule.keyPolicy == KeyPolicy.NO_KEY) {
+            return PolicyDecision.Deny(403, "INVALID_KEY_POLICY", "Private and hidden paths must require an access key")
+        }
+
         if (rule.visibility == Visibility.HIDDEN &&
             action in setOf(RequestedAction.LIST_TREE, RequestedAction.READ_META)
         ) {
