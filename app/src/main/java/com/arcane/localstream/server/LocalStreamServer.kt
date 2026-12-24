@@ -767,7 +767,16 @@ class LocalStreamServer(
             let currentItems = [];
             let currentShare = '';
             let nextOffset = null;
+            let listingGeneration = 0;
             const pageSize = 200;
+            function clearShareListing(message){
+              currentItems = [];
+              nextOffset = null;
+              document.getElementById('rows').replaceChildren();
+              document.getElementById('load-more').hidden = true;
+              document.getElementById('scan-warning').textContent = '';
+              document.getElementById('status').textContent = message;
+            }
             function requestHeaders(){
               const key = document.getElementById('api-key').value.trim();
               return key ? { 'Authorization': 'Bearer ' + key } : {};
@@ -778,6 +787,7 @@ class LocalStreamServer(
             }
             async function openFile(action, relativePath, saveAs){
               const status = document.getElementById('status');
+              const requestedShare = currentShare;
               status.textContent = saveAs ? 'Preparing download...' : 'Opening stream...';
               const streamWindow = saveAs ? null : window.open('about:blank', '_blank');
               if(!saveAs && !streamWindow){
@@ -789,10 +799,15 @@ class LocalStreamServer(
                 const response = await fetch(fileUrl(action, relativePath), { headers: requestHeaders() });
                 if(!response.ok){
                   if(streamWindow) streamWindow.close();
-                  status.textContent = showHttpError(response.status);
+                  if((response.status === 404 || response.status === 410) && currentShare === requestedShare){
+                    clearShareListing('This share has been revoked or no longer exists. Its cached file list has been cleared.');
+                  } else {
+                    status.textContent = showHttpError(response.status);
+                  }
                   return;
                 }
                 const blob = await response.blob();
+                if(currentShare !== requestedShare){ if(streamWindow) streamWindow.close(); return; }
                 const objectUrl = URL.createObjectURL(blob);
                 if(saveAs){
                   const link = document.createElement('a');
@@ -814,27 +829,27 @@ class LocalStreamServer(
             }
             function showHttpError(status){
               if(status === 401 || status === 403) return 'Access denied. Check the Share ID and access key; shares are private by default.';
-              if(status === 404) return 'Share not found. Check that the Share ID was copied from the app.';
+              if(status === 404 || status === 410) return 'Share not found or revoked. Reload the share from the app if it is still available.';
               return 'Request failed (HTTP ' + status + '). Check the server and try again.';
             }
             async function loadTree(){
+              listingGeneration++;
               currentShare = document.getElementById('share-id').value.trim();
-              currentItems = [];
-              nextOffset = null;
-              document.getElementById('rows').replaceChildren();
-              document.getElementById('load-more').hidden = true;
-              document.getElementById('scan-warning').textContent = '';
+              clearShareListing('Loading share...');
               if(!currentShare){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
               await loadPage(true);
             }
             async function loadMore(){ if(nextOffset !== null) await loadPage(false); }
             async function loadPage(reset){
               const status = document.getElementById('status');
+              const requestedShare = currentShare;
+              const requestGeneration = listingGeneration;
               status.textContent = reset ? 'Loading share...' : 'Loading more...';
               const offset = reset ? 0 : nextOffset;
               try {
                 const res = await fetch('/api/v1/tree?shareId=' + encodeURIComponent(currentShare) +
                   '&offset=' + offset + '&limit=' + pageSize, { headers: requestHeaders() });
+                if(requestGeneration !== listingGeneration || requestedShare !== currentShare) return;
                 if(!res.ok){
                   let detail = '';
                   try {
@@ -842,10 +857,19 @@ class LocalStreamServer(
                     if(errorBody && typeof errorBody.message === 'string') detail = errorBody.message;
                     else if(errorBody && typeof errorBody.code === 'string') detail = errorBody.code;
                   } catch(_error) {}
-                  status.textContent = showHttpError(res.status) + (detail ? ' · ' + detail : '');
+                  if(res.status === 404 || res.status === 410){
+                    clearShareListing('This share has been revoked or no longer exists. Its cached file list has been cleared.');
+                  } else {
+                    currentItems = [];
+                    nextOffset = null;
+                    renderRows();
+                    document.getElementById('load-more').hidden = true;
+                    status.textContent = showHttpError(res.status) + (detail ? ' · ' + detail : '');
+                  }
                   return;
                 }
                 const data = await res.json();
+                if(requestGeneration !== listingGeneration || requestedShare !== currentShare) return;
                 currentItems = reset ? (data.items || []) : currentItems.concat(data.items || []);
                 nextOffset = data.nextOffset === undefined ? null : data.nextOffset;
                 status.textContent = data.alias + ' · ' + currentItems.length + ' of ' + data.totalItems;
