@@ -13,6 +13,7 @@ import com.arcane.localstream.data.AccessRuleEntity
 import com.arcane.localstream.saf.SafPermissionRevoker
 import android.net.Uri
 import com.arcane.localstream.server.LocalStreamServer
+import com.arcane.localstream.security.KeyCrypto
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.net.HttpURLConnection
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.URL
 
 @RunWith(AndroidJUnit4::class)
@@ -40,6 +42,22 @@ class HostedServerInstrumentationTest {
     }
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
+
+    private fun rawRequest(port: Int, method: String, path: String, headers: Map<String, String> = emptyMap()): String {
+        return Socket("127.0.0.1", port).use { socket ->
+            socket.soTimeout = 5_000
+            val request = buildString {
+                append("$method $path HTTP/1.1\\r\\n")
+                append("Host: 127.0.0.1:$port\\r\\n")
+                append("Connection: close\\r\\n")
+                headers.forEach { (name, value) -> append("$name: $value\\r\\n") }
+                append("\\r\\n")
+            }
+            socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+            socket.getOutputStream().flush()
+            socket.getInputStream().bufferedReader().use { it.readText() }
+        }
+    }
 
     private fun responseHeader(port: Int, path: String, name: String): String? {
         val connection = URL("http://localhost:$port$path").openConnection() as HttpURLConnection
@@ -369,6 +387,135 @@ class HostedServerInstrumentationTest {
             assertEquals("rule_new_${shareId}", matching.single().id)
             assertFalse(matching.single().allowRead)
         } finally {
+            store.deleteShare(shareId)
+        }
+    }
+
+    @Test
+    fun uploadRejectsDeclaredBodyAboveHardLimitBeforeOpeningSaf() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalStreamStore.getInstance(context)
+        val shareId = "instrumentation_upload_limit_${System.currentTimeMillis()}"
+        val masterKey = KeyCrypto.getOrCreateMasterKey(context)
+        assertTrue("Master key must be available for this route test", !masterKey.isNullOrBlank())
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = "Upload limit test",
+                treeUri = "content://com.example.provider/tree/upload_limit",
+                hasPersistableWrite = true,
+                defaultVisibility = Visibility.PRIVATE,
+                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                defaultDownloadPolicy = DownloadPolicy.ALL,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        store.upsertRule(
+            AccessRuleEntity(
+                id = "rule_upload_limit_${shareId}",
+                shareId = shareId,
+                relativePath = "",
+                visibility = Visibility.PRIVATE,
+                allowRead = true,
+                allowWrite = true,
+                allowDelete = false,
+                downloadPolicy = DownloadPolicy.ALL,
+                keyPolicy = KeyPolicy.MASTER_KEY
+            )
+        )
+        val server = LocalStreamServer(context, store)
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var response = ""
+            for (attempt in 0 until 20) {
+                try {
+                    response = rawRequest(
+                        port,
+                        "POST",
+                        "/upload/$shareId/oversized.bin",
+                        mapOf(
+                            "Authorization" to "Bearer $masterKey",
+                            "Content-Type" to "application/octet-stream",
+                            "Content-Length" to (100L * 1024L * 1024L + 1L).toString()
+                        )
+                    )
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertTrue("Expected HTTP 413 for declared oversized upload, got: $response", response.startsWith("HTTP/1.1 413"))
+            assertTrue(response.contains("UPLOAD_TOO_LARGE"))
+        } finally {
+            server.stop()
+            store.deleteShare(shareId)
+        }
+    }
+
+    @Test
+    fun uploadAndDeleteRoutesEnforceTheirOwnPolicyGates() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalStreamStore.getInstance(context)
+        val shareId = "instrumentation_mutation_policy_${System.currentTimeMillis()}"
+        val masterKey = KeyCrypto.getOrCreateMasterKey(context)
+        assertTrue("Master key must be available for this route test", !masterKey.isNullOrBlank())
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = "Mutation policy test",
+                treeUri = "content://com.example.provider/tree/mutation_policy",
+                hasPersistableWrite = true,
+                defaultVisibility = Visibility.PRIVATE,
+                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                defaultDownloadPolicy = DownloadPolicy.ALL,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        store.upsertRule(
+            AccessRuleEntity(
+                id = "rule_mutation_policy_${shareId}",
+                shareId = shareId,
+                relativePath = "",
+                visibility = Visibility.PRIVATE,
+                allowRead = true,
+                allowWrite = false,
+                allowDelete = false,
+                downloadPolicy = DownloadPolicy.ALL,
+                keyPolicy = KeyPolicy.MASTER_KEY
+            )
+        )
+        val server = LocalStreamServer(context, store)
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var uploadResponse = ""
+            var deleteResponse = ""
+            for (attempt in 0 until 20) {
+                try {
+                    uploadResponse = rawRequest(
+                        port,
+                        "POST",
+                        "/upload/$shareId/new.txt",
+                        mapOf("Authorization" to "Bearer $masterKey", "Content-Length" to "0")
+                    )
+                    deleteResponse = rawRequest(
+                        port,
+                        "DELETE",
+                        "/api/v1/item/$shareId/old.txt",
+                        mapOf("Authorization" to "Bearer $masterKey")
+                    )
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertTrue("Upload should be denied by UPLOAD_WRITE policy: $uploadResponse", uploadResponse.startsWith("HTTP/1.1 403"))
+            assertTrue("Delete should be denied by DELETE_ITEM policy: $deleteResponse", deleteResponse.startsWith("HTTP/1.1 403"))
+            assertTrue(uploadResponse.contains("DENY_WRITE"))
+            assertTrue(deleteResponse.contains("DENY_DELETE"))
+        } finally {
+            server.stop()
             store.deleteShare(shareId)
         }
     }
