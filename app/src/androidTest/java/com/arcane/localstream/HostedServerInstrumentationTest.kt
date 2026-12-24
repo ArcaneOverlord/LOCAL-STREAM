@@ -47,11 +47,11 @@ class HostedServerInstrumentationTest {
         return Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 5_000
             val request = buildString {
-                append("$method $path HTTP/1.1\r\\n")
-                append("Host: 127.0.0.1:$port\r\\n")
-                append("Connection: close\r\\n")
-                headers.forEach { (name, value) -> append("$name: $value\r\\n") }
-                append("\r\\n")
+                append("$method $path HTTP/1.1\r\n")
+                append("Host: 127.0.0.1:$port\r\n")
+                append("Connection: close\r\n")
+                headers.forEach { (name, value) -> append("$name: $value\r\n") }
+                append("\r\n")
             }
             socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
             socket.getOutputStream().flush()
