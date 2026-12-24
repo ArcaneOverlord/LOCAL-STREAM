@@ -40,7 +40,7 @@ class BoundedRateLimiterTest {
         val attempts = 128
         val limiter = BoundedRateLimiter(maxClients = maxClients, maxRequestsPerWindow = 10, windowMs = 1_000, staleAfterMs = 2_000)
         val pool = Executors.newFixedThreadPool(16)
-        val ready = CountDownLatch(attempts)
+        val ready = CountDownLatch(16)
         val start = CountDownLatch(1)
         val allowed = AtomicInteger()
         try {
