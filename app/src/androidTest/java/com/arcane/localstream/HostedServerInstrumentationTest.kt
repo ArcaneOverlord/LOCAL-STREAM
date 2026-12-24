@@ -48,18 +48,28 @@ class HostedServerInstrumentationTest {
     }
 
     private fun rawRequest(port: Int, method: String, path: String, headers: Map<String, String> = emptyMap()): String {
-        return Socket("127.0.0.1", port).use { socket ->
-            socket.soTimeout = 5_000
-            val request = buildString {
-                append("$method $path HTTP/1.1\r\n")
-                append("Host: 127.0.0.1:$port\r\n")
-                append("Connection: close\r\n")
-                headers.forEach { (name, value) -> append("$name: $value\r\n") }
-                append("\r\n")
+        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        return try {
+            connection.requestMethod = method
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.instanceFollowRedirects = false
+            headers.forEach { (name, value) ->
+                if (!name.equals("Content-Length", ignoreCase = true)) {
+                    connection.setRequestProperty(name, value)
+                }
             }
-            socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
-            socket.getOutputStream().flush()
-            socket.getInputStream().bufferedReader().use { it.readText() }
+            if (method.equals("POST", ignoreCase = true)) {
+                connection.doOutput = true
+                connection.setFixedLengthStreamingMode(0)
+                connection.outputStream.use { }
+            }
+            val status = connection.responseCode
+            val bodyStream = if (status >= 400) connection.errorStream else connection.inputStream
+            val body = bodyStream?.bufferedReader()?.use { it.readText() } ?: ""
+            "HTTP/1.1 $status\n$body"
+        } finally {
+            connection.disconnect()
         }
     }
 
