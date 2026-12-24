@@ -17,6 +17,8 @@ import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.security.KeyCrypto
 import com.arcane.localstream.saf.SafPermissionRevoker
 import com.arcane.localstream.saf.SafPermissionReleaseResult
+import com.arcane.localstream.saf.PersistedSafGrant
+import com.arcane.localstream.saf.SafPermissionInspector
 import com.arcane.localstream.service.LocalStreamService
 import com.arcane.localstream.service.ServerStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +49,10 @@ data class DashboardUiState(
     val lastGeneratedKeyPlaintext: String? = null,
     val masterKeyPlaintext: String? = null,
     val showQrSheet: Boolean = false,
-    val logFilter: String = "ALL"
+    val logFilter: String = "ALL",
+    val persistedSafGrants: List<PersistedSafGrant> = emptyList(),
+    val safPermissionsRefreshedAtEpochMs: Long? = null,
+    val safPermissionInspectorError: String? = null
 )
 
 class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,6 +69,9 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
     private val _masterKey = MutableStateFlow<String?>(null)
     private val _showQrSheet = MutableStateFlow(false)
     private val _logFilter = MutableStateFlow("ALL")
+    private val _persistedSafGrants = MutableStateFlow<List<PersistedSafGrant>>(emptyList())
+    private val _safPermissionsRefreshedAt = MutableStateFlow<Long?>(null)
+    private val _safPermissionInspectorError = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<DashboardUiState> = combine(
         _tab,
@@ -76,7 +84,10 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         _lastGeneratedKey,
         _masterKey,
         _showQrSheet,
-        _logFilter
+        _logFilter,
+        _persistedSafGrants,
+        _safPermissionsRefreshedAt,
+        _safPermissionInspectorError
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         DashboardUiState(
@@ -90,7 +101,10 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             lastGeneratedKeyPlaintext = values[7] as String?,
             masterKeyPlaintext = values[8] as String?,
             showQrSheet = values[9] as Boolean,
-            logFilter = values[10] as String
+            logFilter = values[10] as String,
+            persistedSafGrants = values[11] as List<PersistedSafGrant>,
+            safPermissionsRefreshedAtEpochMs = values[12] as Long?,
+            safPermissionInspectorError = values[13] as String?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -133,6 +147,19 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         _logFilter.value = filter
     }
 
+    /** Refreshes Android's persisted SAF grants; this is diagnostic only and never changes permissions. */
+    fun refreshSafPermissions() {
+        try {
+            _persistedSafGrants.value = SafPermissionInspector.snapshot(getApplication<Application>().contentResolver)
+            _safPermissionsRefreshedAt.value = System.currentTimeMillis()
+            _safPermissionInspectorError.value = null
+        } catch (error: SecurityException) {
+            _safPermissionInspectorError.value = "Android denied access to the persisted-permission list."
+        } catch (error: RuntimeException) {
+            _safPermissionInspectorError.value = "Could not read persisted permissions (${error.javaClass.simpleName})."
+        }
+    }
+
     fun toggleServer() {
         val ctx = getApplication<Application>()
         when (LocalStreamService.status.value) {
@@ -149,13 +176,28 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         try {
             ctx.contentResolver.takePersistableUriPermission(treeUri, flags)
         } catch (_: SecurityException) {
+            // If a requested read/write grant cannot be persisted, make one read-only attempt.
             try {
                 ctx.contentResolver.takePersistableUriPermission(
                     treeUri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-            } catch (_: Exception) {
+            } catch (_: SecurityException) {
+                // Checked below: never register a share without a persisted read grant.
             }
+        }
+
+        val hasRead = ctx.contentResolver.persistedUriPermissions.any {
+            it.uri == treeUri && it.isReadPermission
+        }
+        if (!hasRead) {
+            Toast.makeText(
+                ctx,
+                "Android did not grant persistent read access. The folder was not added.",
+                Toast.LENGTH_LONG
+            ).show()
+            refreshSafPermissions()
+            return
         }
 
         val hasWrite = ctx.contentResolver.persistedUriPermissions.any {
