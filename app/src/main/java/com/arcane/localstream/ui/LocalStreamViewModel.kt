@@ -182,10 +182,18 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
                     treeUri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-            } catch (_: SecurityException) {
+            } catch (_: Exception) {
                 // Checked below: never register a share without a persisted read grant.
-            } catch (_: IllegalArgumentException) {
-                // Invalid or unsupported grant flags are treated as a failed grant, not a share.
+            }
+        } catch (_: IllegalArgumentException) {
+            // Invalid flags/URI: a read-only attempt may still succeed for a valid picker result.
+            try {
+                ctx.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+                // Checked below: never register a share without a persisted read grant.
             }
         }
 
