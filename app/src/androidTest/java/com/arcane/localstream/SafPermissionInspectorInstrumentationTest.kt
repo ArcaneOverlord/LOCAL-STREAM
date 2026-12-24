@@ -71,7 +71,9 @@ class SafPermissionInspectorInstrumentationTest {
                 viewModelStore,
                 ViewModelProvider.AndroidViewModelFactory.getInstance(app)
             )[LocalStreamViewModel::class.java]
-            viewModel.registerSafTree(uri, "Must not be added", requestWrite = false)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                viewModel.registerSafTree(uri, "Must not be added", requestWrite = false)
+            }
 
             val afterIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
             assertEquals("A share must not be created without a persisted read grant", beforeIds, afterIds)
