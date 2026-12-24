@@ -71,7 +71,7 @@ The suite does not access the user's selected SAF folders, change network settin
 
 ## SAF permission inspector — manual device check
 
-Open **Settings → SAF permission inspector**. The screen refreshes its snapshot when opened; tap **Refresh permissions** after adding or revoking a folder. It displays each persisted tree URI plus Android's read/write permission flags and the time of the last refresh. The inspector is read-only: it does not take or release grants, and it does not show temporary URI grants or guarantee that a document provider will successfully open a file.
+In a **debug build**, open **Settings → SAF permission inspector**. This temporary diagnostic is hidden from release builds. The screen refreshes its snapshot when opened; tap **Refresh permissions** after adding or revoking a folder. It displays each persisted tree URI plus Android's read/write permission flags and the time of the last refresh. The inspector is read-only: it does not take or release grants, and it does not show temporary URI grants or guarantee that a document provider will successfully open a file.
 
 For a real revocation check:
 
