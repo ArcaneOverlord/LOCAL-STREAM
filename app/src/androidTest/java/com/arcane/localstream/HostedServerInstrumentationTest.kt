@@ -454,14 +454,14 @@ class HostedServerInstrumentationTest {
                         "/upload/$shareId/new.txt",
                         mapOf("Authorization" to "Bearer $masterKey", "Content-Length" to "0")
                     )
-                    traceMutationTest("11: upload response received")
+                    traceMutationTest("11: upload response received: $uploadResponse")
                     deleteResponse = rawRequest(
                         port,
                         "DELETE",
                         "/api/v1/item/$shareId/old.txt",
                         mapOf("Authorization" to "Bearer $masterKey")
                     )
-                    traceMutationTest("12: delete response received")
+                    traceMutationTest("12: delete response received: $deleteResponse")
                     break
                 } catch (e: Exception) {
                     traceMutationTest("Request attempt ${attempt + 1} failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -470,7 +470,7 @@ class HostedServerInstrumentationTest {
                 }
             }
             traceMutationTest("13: request loop finished")
-            assertTrue("Upload should be denied by UPLOAD_WRITE policy: $uploadResponse", uploadResponse.startsWith("HTTP/1.1 403"))
+            assertTrue("Upload should be denied by UPLOAD_WRITE policy; actual response: $uploadResponse", uploadResponse.startsWith("HTTP/1.1 403"))
             assertTrue("Delete should be denied by DELETE_ITEM policy: $deleteResponse", deleteResponse.startsWith("HTTP/1.1 403"))
             assertTrue(uploadResponse.contains("DENY_WRITE"))
             assertTrue(deleteResponse.contains("DENY_DELETE"))
