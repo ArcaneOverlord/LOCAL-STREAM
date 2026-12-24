@@ -16,6 +16,7 @@ import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.security.KeyCrypto
 import com.arcane.localstream.saf.SafPermissionRevoker
+import com.arcane.localstream.saf.SafPermissionReleaseResult
 import com.arcane.localstream.service.LocalStreamService
 import com.arcane.localstream.service.ServerStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -205,7 +206,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             matchingShares.forEach { store.upsertShare(it.copy(isEnabled = false)) }
 
             val uri = Uri.parse(share.treeUri)
-            val permissionReleased = try {
+            val permissionResult = try {
                 SafPermissionRevoker.release(getApplication<Application>().contentResolver, uri)
             } catch (error: SecurityException) {
                 Toast.makeText(
@@ -221,14 +222,21 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
                     Toast.LENGTH_LONG
                 ).show()
                 return@launch
+            } catch (error: IllegalStateException) {
+                Toast.makeText(
+                    getApplication(),
+                    "Android still reports folder permission after release. The share remains disabled; access was not confirmed revoked.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
             }
 
             val removed = store.deleteSharesForTreeUri(share.treeUri)
             _selectedShareRules.value = emptyList()
-            val message = if (permissionReleased) {
-                "Folder access revoked. $removed registration(s) removed; your files were not deleted."
+            val message = if (permissionResult == SafPermissionReleaseResult.RELEASED) {
+                "Folder access revoked and verified. $removed registration(s) removed; your files were not deleted."
             } else {
-                "Folder removed from Local Stream. Android had no persisted grant to release."
+                "Folder removed from Local Stream. Android reported no persisted grant for this folder."
             }
             Toast.makeText(getApplication(), message, Toast.LENGTH_LONG).show()
         }
