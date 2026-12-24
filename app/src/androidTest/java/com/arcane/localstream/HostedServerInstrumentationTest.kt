@@ -75,6 +75,8 @@ class HostedServerInstrumentationTest {
             assertEquals(200, script.first)
             assertTrue(script.second.contains("Download"))
             assertTrue(script.second.contains("Authorization"))
+            assertTrue(script.second.contains("clearShareListing"))
+            assertTrue(script.second.contains("This share has been revoked or no longer exists"))
             assertFalse(script.second.contains("innerHTML"))
             assertTrue(responseHeader(port, "/", "Content-Security-Policy")?.contains("script-src") == true)
             val css = request(port, "/app.css")
@@ -233,9 +235,12 @@ class HostedServerInstrumentationTest {
     fun permissionRevokerIsSafeWhenNoPersistedGrantExists() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val uri = Uri.parse("content://instrumentation.provider/tree/no_grant_${System.currentTimeMillis()}")
-        assertFalse(context.contentResolver.persistedUriPermissions.any { it.uri == uri })
-        assertFalse(SafPermissionRevoker.release(context.contentResolver, uri))
-        assertFalse(context.contentResolver.persistedUriPermissions.any { it.uri == uri })
+        assertFalse(SafPermissionRevoker.hasPersistedGrant(context.contentResolver, uri))
+        assertEquals(
+            com.arcane.localstream.saf.SafPermissionReleaseResult.NO_PERSISTED_GRANT,
+            SafPermissionRevoker.release(context.contentResolver, uri)
+        )
+        assertFalse(SafPermissionRevoker.hasPersistedGrant(context.contentResolver, uri))
     }
 
 }
