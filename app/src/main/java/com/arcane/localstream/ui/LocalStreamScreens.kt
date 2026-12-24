@@ -74,6 +74,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arcane.localstream.BuildConfig
 import com.arcane.localstream.data.AccessRuleEntity
 import com.arcane.localstream.data.AuditLogEntity
 import com.arcane.localstream.data.DownloadPolicy
@@ -1083,7 +1084,9 @@ private fun SettingsTab(
     onPortChange: (Int) -> Unit,
     onAutoStopChange: (String) -> Unit
 ) {
-    LaunchedEffect(Unit) { onRefreshSafPermissions() }
+    if (BuildConfig.DEBUG) {
+        LaunchedEffect(Unit) { onRefreshSafPermissions() }
+    }
     var portText by remember(port) { mutableStateOf(port.toString()) }
 
     Column(
@@ -1111,8 +1114,9 @@ private fun SettingsTab(
                 )
             }
         }
+        if (BuildConfig.DEBUG) {
         HairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
-        Text("SAF permission inspector", style = MaterialTheme.typography.titleLarge, color = ObsidianTokens.OnSurface)
+        Text("SAF permission inspector (debug testing)", style = MaterialTheme.typography.titleLarge, color = ObsidianTokens.OnSurface)
         Text(
             "Read-only diagnostic of Android persisted folder grants. It does not change permissions or prove that a provider can open a file; temporary grants are not listed.",
             style = MaterialTheme.typography.bodySmall,
@@ -1176,6 +1180,7 @@ private fun SettingsTab(
                     }
                 }
             }
+        }
         }
     }
 }
