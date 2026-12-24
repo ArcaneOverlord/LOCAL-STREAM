@@ -8,6 +8,9 @@ import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.data.KeyPolicy
 import com.arcane.localstream.data.DownloadPolicy
 import com.arcane.localstream.data.ApiKeyEntity
+import com.arcane.localstream.data.AccessRuleEntity
+import com.arcane.localstream.saf.SafPermissionRevoker
+import android.net.Uri
 import com.arcane.localstream.server.LocalStreamServer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -152,4 +155,87 @@ class HostedServerInstrumentationTest {
             store.deleteShare(shareId)
         }
     }
+    @Test
+    fun revokingTreeRegistrationRemovesAllAliasesRulesAndScopedKeysButPreservesOtherShares() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalStreamStore.getInstance(context)
+        val treeUri = "content://instrumentation.provider/tree/revoke_${System.currentTimeMillis()}"
+        val firstId = "revoke_first_${System.currentTimeMillis()}"
+        val duplicateId = "revoke_duplicate_${System.currentTimeMillis()}"
+        val unrelatedId = "revoke_unrelated_${System.currentTimeMillis()}"
+        val scopedKeyIds = listOf("revoke_key_a_${System.currentTimeMillis()}", "revoke_key_b_${System.currentTimeMillis()}")
+        val globalKeyId = "revoke_global_${System.currentTimeMillis()}"
+
+        fun share(id: String, uri: String) = ShareEntity(
+            id = id,
+            alias = id,
+            treeUri = uri,
+            defaultVisibility = Visibility.PRIVATE,
+            defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+            defaultDownloadPolicy = DownloadPolicy.STREAM_ONLY,
+            createdAtEpochMs = System.currentTimeMillis()
+        )
+
+        try {
+            store.upsertShare(share(firstId, treeUri))
+            store.upsertShare(share(duplicateId, treeUri))
+            store.upsertShare(share(unrelatedId, "${treeUri}/other"))
+            store.upsertRule(AccessRuleEntity(id = "rule_$firstId", shareId = firstId, relativePath = ""))
+            store.upsertRule(AccessRuleEntity(id = "rule_$duplicateId", shareId = duplicateId, relativePath = ""))
+            store.upsertRule(AccessRuleEntity(id = "rule_$unrelatedId", shareId = unrelatedId, relativePath = ""))
+
+            scopedKeyIds.forEachIndexed { index, id ->
+                store.upsertKey(
+                    ApiKeyEntity(
+                        id = id,
+                        label = "Scoped $index",
+                        keyHash = "00",
+                        saltHex = "00",
+                        scopeShareId = if (index == 0) firstId else duplicateId,
+                        createdAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+            }
+            store.upsertKey(
+                ApiKeyEntity(
+                    id = globalKeyId,
+                    label = "Global key",
+                    keyHash = "00",
+                    saltHex = "00",
+                    scopeShareId = null,
+                    createdAtEpochMs = System.currentTimeMillis()
+                )
+            )
+
+            assertEquals(2, store.deleteSharesForTreeUri(treeUri))
+            assertEquals(null, store.getShare(firstId))
+            assertEquals(null, store.getShare(duplicateId))
+            assertTrue(store.getShare(unrelatedId) != null)
+            assertTrue(store.getRulesForShare(firstId).isEmpty())
+            assertTrue(store.getRulesForShare(duplicateId).isEmpty())
+            assertEquals(1, store.getRulesForShare(unrelatedId).size)
+
+            val remainingKeys = store.getActiveKeys().map { it.id }.toSet()
+            assertTrue(scopedKeyIds.none { it in remainingKeys })
+            assertTrue(globalKeyId in remainingKeys)
+
+            assertEquals(0, store.deleteSharesForTreeUri(treeUri))
+            assertTrue(store.getShare(unrelatedId) != null)
+        } finally {
+            store.deleteSharesForTreeUri(treeUri)
+            store.deleteShare(unrelatedId)
+            scopedKeyIds.forEach { store.revokeKey(it) }
+            store.revokeKey(globalKeyId)
+        }
+    }
+
+    @Test
+    fun permissionRevokerIsSafeWhenNoPersistedGrantExists() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val uri = Uri.parse("content://instrumentation.provider/tree/no_grant_${System.currentTimeMillis()}")
+        assertFalse(context.contentResolver.persistedUriPermissions.any { it.uri == uri })
+        assertFalse(SafPermissionRevoker.release(context.contentResolver, uri))
+        assertFalse(context.contentResolver.persistedUriPermissions.any { it.uri == uri })
+    }
+
 }
