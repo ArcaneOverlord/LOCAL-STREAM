@@ -184,6 +184,8 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
                 )
             } catch (_: SecurityException) {
                 // Checked below: never register a share without a persisted read grant.
+            } catch (_: IllegalArgumentException) {
+                // Invalid or unsupported grant flags are treated as a failed grant, not a share.
             }
         }
 
