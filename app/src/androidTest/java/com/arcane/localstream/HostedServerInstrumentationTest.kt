@@ -43,6 +43,10 @@ class HostedServerInstrumentationTest {
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
+    private fun traceMutationTest(stage: String) {
+        android.util.Log.i("LS_TEST_TRACE", stage)
+    }
+
     private fun rawRequest(port: Int, method: String, path: String, headers: Map<String, String> = emptyMap()): String {
         return Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 5_000
@@ -386,10 +390,15 @@ class HostedServerInstrumentationTest {
 
     @Test
     fun uploadAndDeleteRoutesEnforceTheirOwnPolicyGates() = runBlocking {
+        traceMutationTest("1: test entered")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        traceMutationTest("2: before LocalStreamStore")
         val store = LocalStreamStore.getInstance(context)
+        traceMutationTest("3: store ready")
         val shareId = "instrumentation_mutation_policy_${System.currentTimeMillis()}"
+        traceMutationTest("4: before master key")
         val masterKey = KeyCrypto.getOrCreateMasterKey(context)
+        traceMutationTest("5: master key returned")
         assertTrue("Master key must be available for this route test", !masterKey.isNullOrBlank())
         store.upsertShare(
             ShareEntity(
@@ -403,6 +412,7 @@ class HostedServerInstrumentationTest {
                 createdAtEpochMs = System.currentTimeMillis()
             )
         )
+        traceMutationTest("6: share inserted")
         store.upsertRule(
             AccessRuleEntity(
                 id = "rule_mutation_policy_${shareId}",
@@ -416,38 +426,50 @@ class HostedServerInstrumentationTest {
                 keyPolicy = KeyPolicy.MASTER_KEY
             )
         )
+        traceMutationTest("7: access rule inserted")
         val server = LocalStreamServer(context, store)
         val port = freePort()
         try {
+            traceMutationTest("8: before server.start")
             server.start(host = "127.0.0.1", port = port)
+            traceMutationTest("9: server.start returned")
             var uploadResponse = ""
             var deleteResponse = ""
             for (attempt in 0 until 20) {
                 try {
+                    traceMutationTest("10: before upload request attempt ${attempt + 1}")
                     uploadResponse = rawRequest(
                         port,
                         "POST",
                         "/upload/$shareId/new.txt",
                         mapOf("Authorization" to "Bearer $masterKey", "Content-Length" to "0")
                     )
+                    traceMutationTest("11: upload response received")
                     deleteResponse = rawRequest(
                         port,
                         "DELETE",
                         "/api/v1/item/$shareId/old.txt",
                         mapOf("Authorization" to "Bearer $masterKey")
                     )
+                    traceMutationTest("12: delete response received")
                     break
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    traceMutationTest("Request attempt ${attempt + 1} failed: ${e.javaClass.simpleName}: ${e.message}")
+                    android.util.Log.w("LS_TEST_TRACE", "Request attempt ${attempt + 1} failed", e)
                     Thread.sleep(100)
                 }
             }
+            traceMutationTest("13: request loop finished")
             assertTrue("Upload should be denied by UPLOAD_WRITE policy: $uploadResponse", uploadResponse.startsWith("HTTP/1.1 403"))
             assertTrue("Delete should be denied by DELETE_ITEM policy: $deleteResponse", deleteResponse.startsWith("HTTP/1.1 403"))
             assertTrue(uploadResponse.contains("DENY_WRITE"))
             assertTrue(deleteResponse.contains("DENY_DELETE"))
         } finally {
+            traceMutationTest("14: before server.stop")
             server.stop()
+            traceMutationTest("15: server.stop returned")
             store.deleteShare(shareId)
+            traceMutationTest("16: cleanup complete")
         }
     }
 
