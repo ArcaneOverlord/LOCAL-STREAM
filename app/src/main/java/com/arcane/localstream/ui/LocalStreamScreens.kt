@@ -1032,6 +1032,7 @@ private fun SettingsTab(
     onPortChange: (Int) -> Unit,
     onAutoStopChange: (String) -> Unit
 ) {
+    LaunchedEffect(Unit) { onRefreshSafPermissions() }
     var portText by remember(port) { mutableStateOf(port.toString()) }
 
     Column(
