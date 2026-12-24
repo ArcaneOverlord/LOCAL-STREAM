@@ -61,14 +61,30 @@ Events include `TEST_RUN_STARTED`, `TEST_STARTED`, `TEST_FAILED`, `TEST_SKIPPED`
 
 ## Safety scope
 
-The suite contains two categories:
+The suite currently contains smoke, hosted-server, revocation and SAF-inspector instrumentation checks:
 
 - Safe smoke checks inspect the target application context and create/read/delete a uniquely named temporary file inside the app's own cache directory.
 - Hosted-server checks start an isolated loopback Ktor server on an ephemeral port, verify the hosted page contains the browser/download controls, verify private tree requests are rejected without credentials, verify query-string keys are not accepted, and create/remove uniquely named temporary share/key records while checking quota persistence and enforcement.
 - Folder-revocation checks verify exact-URI cleanup removes every duplicate Local Stream registration, associated path rules and share-scoped keys while preserving unrelated folders and global keys; they also verify that an absent persisted SAF grant is handled without error. The hosted-page script test also checks that a revoked/missing share clears its cached listing and stale file actions. The SAF helper verifies that Android no longer reports the exact persisted tree grant after release; a real provider-issued grant still requires manual device validation.
 
-The suite does not access the user's selected SAF folders, change network settings, request broad storage access, clear application data, or stop the app's foreground server service. The hosted-server tests exercise HTTP routing and authentication; they do not substitute for a real SAF provider test. The revocation tests use isolated synthetic content URIs and test persisted-grant absence; successful release of a real provider-issued persisted grant still requires manual validation with a folder selected through the system picker.
+The suite does not access the user's selected SAF folders, change network settings, request broad storage access, clear application data, or stop the app's foreground server service.
 
-The instrumentation test task is intentionally not executed by the hosted GitHub CI job: that job has no attached physical device. CI compiles/packages the instrumentation APK; run the suite locally when validating Phase 1–3 changes. A successful build alone does not mark device validation as verified. Record the exact commit SHA, device model/API, XML counts and relevant Logcat events in ROADMAP.md.
+## SAF permission inspector — manual device check
+
+Open **Settings → SAF permission inspector**. The screen refreshes its snapshot when opened; tap **Refresh permissions** after adding or revoking a folder. It displays each persisted tree URI plus Android's read/write permission flags and the time of the last refresh. The inspector is read-only: it does not take or release grants, and it does not show temporary URI grants or guarantee that a document provider will successfully open a file.
+
+For a real revocation check:
+
+1. Add a folder using Android's system folder picker.
+2. Confirm its exact tree URI appears with `Read: GRANTED`; note whether `Write: GRANTED` is also present.
+3. Revoke that folder from Shares.
+4. Return to Settings and tap **Refresh permissions**.
+5. Confirm the exact tree URI no longer appears. If it remains, capture the displayed URI and flags and do not treat revocation as verified.
+6. Confirm unrelated selected folders remain listed with unchanged flags.
+7. With an old hosted page still open, attempt a refresh and verify that a revoked share clears its cached rows. Also test an already-running transfer separately; this inspector does not test transfer cancellation.
+
+The inspector's URI values are local diagnostic information. Do not paste them into public issues or hosted-page content. The hosted-server tests exercise HTTP routing and authentication; they do not substitute for a real SAF provider test. The revocation tests use isolated synthetic content URIs and test persisted-grant absence; successful release of a real provider-issued persisted grant still requires manual validation with a folder selected through the system picker.
+
+The SAF inspector instrumentation test compares its snapshot with Android ContentResolver's persistedUriPermissions before and after inspection; it deliberately does not create or release real grants. Disabled-share and bundle-authentication tests exercise fail-closed route behavior. The instrumentation test task is intentionally not executed by the hosted GitHub CI job: that job has no attached physical device. CI compiles/packages the instrumentation APK; run the suite locally when validating Phase 1–3 changes. A successful build alone does not mark device validation as verified. Record the exact commit SHA, device model/API, XML counts and relevant Logcat events in ROADMAP.md.
 
 The current AGP/Kotlin toolchain caused an upstream Compose lint detector crash (`MutableCollectionMutableStateDetector`) during Phase 0 CI. The build temporarily disables only that single detector; all other lint checks remain enabled. Re-enable it after the upstream crash is fixed and confirm the lint task passes.
