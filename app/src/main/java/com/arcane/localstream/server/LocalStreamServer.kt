@@ -120,10 +120,8 @@ class LocalStreamServer(
     val activeStreams = AtomicInteger(0)
     val totalBytesServed = AtomicLong(0L)
 
-    private data class RateWindow(val windowStartMs: Long, val count: Int)
     private class UploadTooLargeException : Exception()
-    private val clientRateWindows = ConcurrentHashMap<String, RateWindow>()
-    private val maxRequestsPerMinute = 240
+    private val rateLimiter = BoundedRateLimiter()
     private val activeUploads = AtomicInteger(0)
     private val maxConcurrentUploads = 2
     private val maxUploadBytes = 100L * 1024L * 1024L
@@ -140,6 +138,14 @@ class LocalStreamServer(
                 json(Json { ignoreUnknownKeys = true; prettyPrint = false })
             }
             install(StatusPages) {
+                exception<SecurityException> { call, _ ->
+                    if (!call.response.isCommitted) {
+                        call.respond(
+                            HttpStatusCode.Gone,
+                            ErrorResponseDto("SAF_ACCESS_REVOKED", "The folder permission is no longer available")
+                        )
+                    }
+                }
                 exception<Throwable> { call, cause ->
                     Log.e("LOCAL_STREAM_SERVER", "Unhandled request failure: ${call.request.local.method.value} ${call.request.local.uri.substringBefore('?')}", cause)
                     if (!call.response.isCommitted) {
@@ -526,38 +532,25 @@ class LocalStreamServer(
 
     private suspend fun checkRateLimit(call: ApplicationCall): Boolean {
         val ip = call.request.local.remoteAddress
-        val now = System.currentTimeMillis()
-        if (clientRateWindows.size >= 4096 && !clientRateWindows.containsKey(ip)) {
-            val staleBefore = now - 120_000L
-            clientRateWindows.entries.removeAll { it.value.windowStartMs < staleBefore }
-            if (clientRateWindows.size >= 4096) {
+        return when (rateLimiter.check(ip, System.currentTimeMillis())) {
+            BoundedRateLimiter.Decision.ALLOWED -> true
+            BoundedRateLimiter.Decision.RATE_LIMITED -> {
+                recordAudit(call, null, 429, 0L, "RATE_LIMITED")
+                call.respond(
+                    HttpStatusCode.TooManyRequests,
+                    ErrorResponseDto("RATE_LIMITED", "Too many requests from this IP")
+                )
+                false
+            }
+            BoundedRateLimiter.Decision.CAPACITY -> {
                 recordAudit(call, null, 503, 0L, "RATE_LIMIT_CAPACITY")
                 call.respond(
                     HttpStatusCode.ServiceUnavailable,
                     ErrorResponseDto("RATE_LIMIT_CAPACITY", "Server request capacity is temporarily full")
                 )
-                return false
+                false
             }
         }
-        var allowed = true
-        clientRateWindows.compute(ip) { _, prev ->
-            if (prev == null || now - prev.windowStartMs >= 60_000L) {
-                RateWindow(now, 1)
-            } else if (prev.count >= maxRequestsPerMinute) {
-                allowed = false
-                prev
-            } else {
-                RateWindow(prev.windowStartMs, prev.count + 1)
-            }
-        }
-        if (!allowed) {
-            recordAudit(call, null, 429, 0L, "RATE_LIMITED")
-            call.respond(
-                HttpStatusCode.TooManyRequests,
-                ErrorResponseDto("RATE_LIMITED", "Too many requests from this IP")
-            )
-        }
-        return allowed
     }
 
     private suspend fun handleFileTransfer(
