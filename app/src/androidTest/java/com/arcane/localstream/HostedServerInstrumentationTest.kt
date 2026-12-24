@@ -79,6 +79,8 @@ class HostedServerInstrumentationTest {
             assertTrue(script.second.contains("This share has been revoked or no longer exists"))
             assertFalse(script.second.contains("innerHTML"))
             assertTrue(responseHeader(port, "/", "Content-Security-Policy")?.contains("script-src") == true)
+            assertEquals("nosniff", responseHeader(port, "/", "X-Content-Type-Options"))
+            assertEquals("no-referrer", responseHeader(port, "/", "Referrer-Policy"))
             val css = request(port, "/app.css")
             assertEquals(200, css.first)
         } finally {
@@ -243,4 +245,86 @@ class HostedServerInstrumentationTest {
         assertFalse(SafPermissionRevoker.hasPersistedGrant(context.contentResolver, uri))
     }
 
+
+    @Test
+    fun disabledShareIsNotFoundForTreeAndBundleWithoutLeakingAlias() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val shareId = "instrumentation_disabled_${System.currentTimeMillis()}"
+        val secretAlias = "Disabled private folder alias"
+        val store = LocalStreamStore.getInstance(context)
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = secretAlias,
+                treeUri = "content://com.example.provider/tree/disabled",
+                isEnabled = false,
+                defaultVisibility = Visibility.PUBLIC,
+                defaultKeyPolicy = KeyPolicy.NO_KEY,
+                defaultDownloadPolicy = DownloadPolicy.ALL,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        val server = LocalStreamServer(context, store)
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var tree: Pair<Int, String>? = null
+            var bundle: Pair<Int, String>? = null
+            for (attempt in 0 until 20) {
+                try {
+                    tree = request(port, "/api/v1/tree?shareId=$shareId")
+                    bundle = request(port, "/bundle/$shareId")
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertEquals(404, tree?.first)
+            assertEquals(404, bundle?.first)
+            assertFalse(tree!!.second.contains(secretAlias))
+            assertFalse(bundle!!.second.contains(secretAlias))
+        } finally {
+            server.stop()
+            store.deleteShare(shareId)
+        }
+    }
+
+    @Test
+    fun bundleRejectsMissingCredentialsBeforeReadingShareContents() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val shareId = "instrumentation_bundle_private_${System.currentTimeMillis()}"
+        val secretAlias = "Private bundle alias"
+        val store = LocalStreamStore.getInstance(context)
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = secretAlias,
+                treeUri = "content://com.example.provider/tree/private_bundle",
+                defaultVisibility = Visibility.PRIVATE,
+                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                defaultDownloadPolicy = DownloadPolicy.ALL,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        val server = LocalStreamServer(context, store)
+        val port = freePort()
+        try {
+            server.start(host = "127.0.0.1", port = port)
+            var result: Pair<Int, String>? = null
+            for (attempt in 0 until 20) {
+                try {
+                    result = request(port, "/bundle/$shareId")
+                    break
+                } catch (_: Exception) {
+                    Thread.sleep(100)
+                }
+            }
+            assertEquals(401, result?.first)
+            assertTrue(result!!.second.contains("DENY_AUTH"))
+            assertFalse(result!!.second.contains(secretAlias))
+        } finally {
+            server.stop()
+            store.deleteShare(shareId)
+        }
+    }
 }
