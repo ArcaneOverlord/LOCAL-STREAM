@@ -2,6 +2,8 @@ package com.arcane.localstream
 
 import android.app.Application
 import android.net.Uri
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.arcane.localstream.data.LocalStreamStore
@@ -63,9 +65,18 @@ class SafPermissionInspectorInstrumentationTest {
         val beforeIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
         val uri = Uri.parse("content://no.such.provider/tree/no_grant_${System.currentTimeMillis()}")
 
-        LocalStreamViewModel(app).registerSafTree(uri, "Must not be added", requestWrite = false)
+        val viewModelStore = ViewModelStore()
+        try {
+            val viewModel = ViewModelProvider(
+                viewModelStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[LocalStreamViewModel::class.java]
+            viewModel.registerSafTree(uri, "Must not be added", requestWrite = false)
 
-        val afterIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
-        assertEquals("A share must not be created without a persisted read grant", beforeIds, afterIds)
+            val afterIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
+            assertEquals("A share must not be created without a persisted read grant", beforeIds, afterIds)
+        } finally {
+            viewModelStore.clear()
+        }
     }
 }
