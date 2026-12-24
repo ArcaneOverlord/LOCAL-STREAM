@@ -725,7 +725,7 @@ private fun SharesRulesTab(
             )
         }
         var rulePath by remember(share.id) { mutableStateOf("") }
-        val normalizedPathResult = PathGuard.normalizeRelativePath(if (rulePath.isBlank()) "" else rulePath)
+        val normalizedPathResult = PathGuard.normalizeRelativePath(if (rulePath.isEmpty()) "" else rulePath)
         val normalizedRulePath = (normalizedPathResult as? PathGuardResult.Valid)?.normalizedPath
         val selectedRule = rules.firstOrNull { it.relativePath == normalizedRulePath } ?: rootRule
         var visibility by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.visibility) }
