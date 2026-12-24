@@ -668,7 +668,7 @@ private fun SharesRulesTab(
                                 activeShare = share
                             }
                         ) {
-                            Text("Edit root rule")
+                            Text("Edit rules")
                         }
                         OutlinedButton(
                             onClick = { pendingRevokeShare = share },
