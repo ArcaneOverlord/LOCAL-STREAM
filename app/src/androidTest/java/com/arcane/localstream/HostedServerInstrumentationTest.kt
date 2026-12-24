@@ -3,6 +3,7 @@ package com.arcane.localstream
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.arcane.localstream.data.LocalStreamStore
+import com.arcane.localstream.data.AccessRuleEntity
 import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.data.KeyPolicy
@@ -324,6 +325,50 @@ class HostedServerInstrumentationTest {
             assertFalse(result!!.second.contains(secretAlias))
         } finally {
             server.stop()
+            store.deleteShare(shareId)
+        }
+    }
+
+    @Test
+    fun pathRuleUpsertReplacesSameSharePathInsteadOfCreatingDuplicates() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalStreamStore.getInstance(context)
+        val shareId = "instrumentation_rules_${System.currentTimeMillis()}"
+        store.upsertShare(
+            ShareEntity(
+                id = shareId,
+                alias = "Rule persistence test",
+                treeUri = "content://com.example.provider/tree/rules",
+                defaultVisibility = Visibility.PRIVATE,
+                defaultKeyPolicy = KeyPolicy.MASTER_KEY,
+                defaultDownloadPolicy = DownloadPolicy.STREAM_ONLY,
+                createdAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        try {
+            store.upsertRule(
+                AccessRuleEntity(
+                    id = "rule_old_${shareId}",
+                    shareId = shareId,
+                    relativePath = "Documents/Private",
+                    visibility = Visibility.HIDDEN
+                )
+            )
+            store.upsertRule(
+                AccessRuleEntity(
+                    id = "rule_new_${shareId}",
+                    shareId = shareId,
+                    relativePath = "Documents/Private",
+                    visibility = Visibility.PRIVATE,
+                    allowRead = false
+                )
+            )
+            val rules = store.getRulesForShare(shareId)
+            val matching = rules.filter { it.relativePath == "Documents/Private" }
+            assertEquals(1, matching.size)
+            assertEquals("rule_new_${shareId}", matching.single().id)
+            assertFalse(matching.single().allowRead)
+        } finally {
             store.deleteShare(shareId)
         }
     }
