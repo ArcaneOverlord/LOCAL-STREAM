@@ -3,7 +3,7 @@
 **Review type:** Static source-code, architecture, roadmap and security review  
 **Baseline reviewed:** `main` at `229aaf2e4af75eae465c7cc2badb9be733cfd2e0`  
 **Review date:** 22 December 2026  
-**Status:** Findings documented; remediation not yet applied  
+**Status:** Historical baseline report; remediation progress is tracked in SECURITY_AUDIT.md and the follow-up PRs  
 **Companion documents:** [ROADMAP.md](ROADMAP.md) · [SECURITY_AUDIT.md](SECURITY_AUDIT.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
@@ -263,3 +263,21 @@ These controls should be preserved while fixing the findings above. They do not 
 | Release approval | **Not granted by this report** |
 
 **Bottom line:** The project has a substantial functional skeleton, but the high-priority security issues and incomplete enforcement/persistence paths must be addressed before production or untrusted-network use. Use this report as the master checklist and update each item with a commit, test evidence and verification date when resolved.
+
+
+---
+
+## 9. Remediation update — 24 December 2026
+
+The original findings above describe the historical baseline and must not be read as the current source state. Subsequent source changes addressed the hosted UI injection issue, per-entry bundle authorization, mutation-specific policy actions, upload bounds and cleanup, generic exception responses, query-string credential removal, CORS removal, bounded SAF scans, strict path validation, explicit SharedPreferences persistence, key-use persistence, auto-stop wiring and server coroutine cleanup.
+
+PR #10 adds folder-access revocation. PR #11 adds stale hosted-list clearing and persisted SAF grant verification. The current follow-up security branch adds:
+
+- A read-only SAF permission inspector in Settings, listing persisted tree URIs and their read/write flags.
+- A requirement for a persisted read grant before registering a folder as a share.
+- A 30-second auto-hide for a revealed master key.
+- A concurrency-safe bounded rate limiter with unit coverage for client capacity, expiry and simultaneous new clients.
+- HTTP 410 handling for SAF SecurityException, with scan failures no longer silently converted into empty directory listings.
+- Additional instrumentation checks for hosted security headers, disabled-share behavior, bundle authentication and the SAF inspector's read-only snapshot behavior.
+
+The current status and remaining release gates are maintained in SECURITY_AUDIT.md. In particular, real system-picker grant release, SAF provider behavior, active-transfer cancellation, large/chunked upload limits, dynamic security testing, dependency CVE scanning and untrusted-network transport remain unverified or outstanding. No release or penetration-test approval is implied by these source changes.
