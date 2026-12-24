@@ -713,7 +713,8 @@ private fun SharesRulesTab(
     }
 
     activeShare?.let { share ->
-        val rootRule = rules.firstOrNull { it.relativePath.isBlank() } ?: remember(share.id) {
+        val shareRules = rules.filter { it.shareId == share.id }
+        val rootRule = shareRules.firstOrNull { it.relativePath.isBlank() } ?: remember(share.id) {
             AccessRuleEntity(
                 id = "rule_${share.id}_root",
                 shareId = share.id,
@@ -729,7 +730,7 @@ private fun SharesRulesTab(
         var rulePath by remember(share.id) { mutableStateOf("") }
         val normalizedPathResult = PathGuard.normalizeRelativePath(if (rulePath.isEmpty()) "" else rulePath)
         val normalizedRulePath = (normalizedPathResult as? PathGuardResult.Valid)?.normalizedPath
-        val selectedRule = rules.firstOrNull { it.relativePath == normalizedRulePath } ?: rootRule
+        val selectedRule = shareRules.firstOrNull { it.relativePath == normalizedRulePath } ?: rootRule
         var visibility by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.visibility) }
         var downloadPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.downloadPolicy) }
         var keyPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.keyPolicy) }
@@ -809,7 +810,7 @@ private fun SharesRulesTab(
                 TextButton(
                     onClick = {
                         val path = normalizedRulePath ?: return@TextButton
-                        val existing = rules.firstOrNull { it.relativePath == path }
+                        val existing = shareRules.firstOrNull { it.relativePath == path }
                         val base = existing ?: if (path.isBlank()) rootRule else AccessRuleEntity(
                             id = "rule_${UUID.randomUUID().toString().take(8)}",
                             shareId = share.id,
