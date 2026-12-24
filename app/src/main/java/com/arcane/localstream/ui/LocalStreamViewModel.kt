@@ -232,6 +232,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             store.upsertShare(share)
             store.upsertRule(rootRule)
+            refreshSafPermissions()
         }
     }
 
@@ -274,6 +275,7 @@ class LocalStreamViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             val removed = store.deleteSharesForTreeUri(share.treeUri)
+            refreshSafPermissions()
             _selectedShareRules.value = emptyList()
             val message = if (permissionResult == SafPermissionReleaseResult.RELEASED) {
                 "Folder access revoked and verified. $removed registration(s) removed; your files were not deleted."
