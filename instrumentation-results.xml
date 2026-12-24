@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="LocalStreamInstrumentation" tests="2" failures="0" errors="0" skipped="0" time="0.015" timestamp="2026-12-22T20:06:52.281+05:30">
+  <properties>
+    <property name="device" value="I2217"/>
+    <property name="model" value="I2217"/>
+    <property name="manufacturer" value="vivo"/>
+    <property name="android.release" value="16"/>
+    <property name="android.sdk" value="36"/>
+    <property name="app.package" value="com.arcane.localstream"/>
+    <property name="app.version" value="1.0"/>
+    <property name="report.format" value="JUnit XML"/>
+    <property name="report.screenshots" value="disabled"/>
+  </properties>
+  <testcase classname="com.arcane.localstream.InstrumentationSmokeTest" name="targetApplicationContextIsAvailable" time="0.003"></testcase>
+  <testcase classname="com.arcane.localstream.InstrumentationSmokeTest" name="appCacheSupportsTemporaryRoundTripAndCleanup" time="0.005"></testcase>
+</testsuite>
