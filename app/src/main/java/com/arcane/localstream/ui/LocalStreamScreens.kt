@@ -79,6 +79,8 @@ import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.service.ServerStatus
 import com.arcane.localstream.saf.PersistedSafGrant
+import com.arcane.localstream.saf.PathGuard
+import com.arcane.localstream.saf.PathGuardResult
 import kotlinx.coroutines.delay
 import java.util.Date
 import java.text.DateFormat
@@ -709,22 +711,30 @@ private fun SharesRulesTab(
     }
 
     activeShare?.let { share ->
-        val existingRoot = rules.firstOrNull { it.relativePath == "" } ?: AccessRuleEntity(
-            id = "rule_${UUID.randomUUID().toString().take(8)}",
-            shareId = share.id,
-            relativePath = "",
-            visibility = share.defaultVisibility,
-            allowRead = true,
-            allowWrite = false,
-            allowDelete = false,
-            downloadPolicy = share.defaultDownloadPolicy,
-            keyPolicy = share.defaultKeyPolicy
-        )
-        var visibility by remember(existingRoot.id) { mutableStateOf(existingRoot.visibility) }
-        var downloadPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.downloadPolicy) }
-        var keyPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.keyPolicy) }
-        var requiredKeyId by remember(existingRoot.id) { mutableStateOf(existingRoot.requiredKeyId.orEmpty()) }
-        var allowWrite by remember(existingRoot.id) { mutableStateOf(existingRoot.allowWrite) }
+        val rootRule = rules.firstOrNull { it.relativePath.isBlank() } ?: remember(share.id) {
+            AccessRuleEntity(
+                id = "rule_${share.id}_root",
+                shareId = share.id,
+                relativePath = "",
+                visibility = share.defaultVisibility,
+                allowRead = true,
+                allowWrite = false,
+                allowDelete = false,
+                downloadPolicy = share.defaultDownloadPolicy,
+                keyPolicy = share.defaultKeyPolicy
+            )
+        }
+        var rulePath by remember(share.id) { mutableStateOf("") }
+        val normalizedPathResult = PathGuard.normalizeRelativePath(rulePath.trim())
+        val normalizedRulePath = (normalizedPathResult as? PathGuardResult.Valid)?.normalizedPath
+        val selectedRule = rules.firstOrNull { it.relativePath == normalizedRulePath } ?: rootRule
+        var visibility by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.visibility) }
+        var downloadPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.downloadPolicy) }
+        var keyPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.keyPolicy) }
+        var requiredKeyId by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.requiredKeyId.orEmpty()) }
+        var allowRead by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowRead) }
+        var allowWrite by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowWrite) }
+        var allowDelete by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowDelete) }
 
         AlertDialog(
             onDismissRequest = { activeShare = null },
@@ -732,6 +742,17 @@ private fun SharesRulesTab(
             title = { Text("Rule · ${share.alias}", color = ObsidianTokens.OnSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = rulePath,
+                        onValueChange = { rulePath = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Relative folder/file path (blank = root)") },
+                        supportingText = { Text("Exact paths inherit to descendants only when they are folders. Example: Documents/Private") },
+                        singleLine = true
+                    )
+                    if (normalizedRulePath == null) {
+                        Text("Invalid path. Remove traversal, empty segments, encoded separators and backslashes.", color = ObsidianTokens.Error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Visibility: ${visibility.name}", color = ObsidianTokens.OnSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Visibility.values().forEach { v ->
@@ -762,29 +783,52 @@ private fun SharesRulesTab(
                         label = { Text("Required key ID (optional)") },
                         singleLine = true
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Allow write (requires SAF grant)", color = ObsidianTokens.OnSurface)
-                        Switch(checked = allowWrite, onCheckedChange = { allowWrite = it })
+                    listOf(
+                        Triple("Allow read", allowRead, { value: Boolean -> allowRead = value }),
+                        Triple("Allow write (requires SAF grant)", allowWrite, { value: Boolean -> allowWrite = value }),
+                        Triple("Allow delete (requires SAF grant)", allowDelete, { value: Boolean -> allowDelete = value })
+                    ).forEach { (label, checked, onChange) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(label, color = ObsidianTokens.OnSurface)
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = onChange,
+                                enabled = label == "Allow read" || share.hasPersistableWrite
+                            )
+                        }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onSaveRule(
-                        existingRoot.copy(
-                            visibility = visibility,
-                            downloadPolicy = downloadPolicy,
-                            keyPolicy = keyPolicy,
-                            requiredKeyId = requiredKeyId.trim().ifBlank { null },
-                            allowWrite = allowWrite && share.hasPersistableWrite
+                TextButton(
+                    onClick = {
+                        val path = normalizedRulePath ?: return@TextButton
+                        val existing = rules.firstOrNull { it.relativePath == path }
+                        val base = existing ?: if (path.isBlank()) rootRule else AccessRuleEntity(
+                            id = "rule_${UUID.randomUUID().toString().take(8)}",
+                            shareId = share.id,
+                            relativePath = path
                         )
-                    )
-                    activeShare = null
-                }) {
+                        onSaveRule(
+                            base.copy(
+                                relativePath = path,
+                                visibility = visibility,
+                                allowRead = allowRead,
+                                downloadPolicy = downloadPolicy,
+                                keyPolicy = keyPolicy,
+                                requiredKeyId = requiredKeyId.trim().ifBlank { null },
+                                allowWrite = allowWrite && share.hasPersistableWrite,
+                                allowDelete = allowDelete && share.hasPersistableWrite
+                            )
+                        )
+                        activeShare = null
+                    },
+                    enabled = normalizedRulePath != null
+                ) {
                     Text("Save", color = ObsidianTokens.Primary)
                 }
             },
