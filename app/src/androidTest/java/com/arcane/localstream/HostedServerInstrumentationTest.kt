@@ -9,7 +9,6 @@ import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.data.KeyPolicy
 import com.arcane.localstream.data.DownloadPolicy
 import com.arcane.localstream.data.ApiKeyEntity
-import com.arcane.localstream.data.AccessRuleEntity
 import com.arcane.localstream.saf.SafPermissionRevoker
 import android.net.Uri
 import com.arcane.localstream.server.LocalStreamServer
