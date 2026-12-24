@@ -770,6 +770,7 @@ class LocalStreamServer(
             let listingGeneration = 0;
             const pageSize = 200;
             function clearShareListing(message){
+              listingGeneration++;
               currentItems = [];
               nextOffset = null;
               document.getElementById('rows').replaceChildren();
@@ -788,6 +789,7 @@ class LocalStreamServer(
             async function openFile(action, relativePath, saveAs){
               const status = document.getElementById('status');
               const requestedShare = currentShare;
+              const requestGeneration = listingGeneration;
               status.textContent = saveAs ? 'Preparing download...' : 'Opening stream...';
               const streamWindow = saveAs ? null : window.open('about:blank', '_blank');
               if(!saveAs && !streamWindow){
@@ -797,6 +799,7 @@ class LocalStreamServer(
               if(streamWindow) streamWindow.opener = null;
               try {
                 const response = await fetch(fileUrl(action, relativePath), { headers: requestHeaders() });
+                if(requestGeneration !== listingGeneration || currentShare !== requestedShare){ if(streamWindow) streamWindow.close(); return; }
                 if(!response.ok){
                   if(streamWindow) streamWindow.close();
                   if((response.status === 404 || response.status === 410) && currentShare === requestedShare){
@@ -807,7 +810,7 @@ class LocalStreamServer(
                   return;
                 }
                 const blob = await response.blob();
-                if(currentShare !== requestedShare){ if(streamWindow) streamWindow.close(); return; }
+                if(requestGeneration !== listingGeneration || currentShare !== requestedShare){ if(streamWindow) streamWindow.close(); return; }
                 const objectUrl = URL.createObjectURL(blob);
                 if(saveAs){
                   const link = document.createElement('a');
@@ -833,7 +836,6 @@ class LocalStreamServer(
               return 'Request failed (HTTP ' + status + '). Check the server and try again.';
             }
             async function loadTree(){
-              listingGeneration++;
               currentShare = document.getElementById('share-id').value.trim();
               clearShareListing('Loading share...');
               if(!currentShare){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
