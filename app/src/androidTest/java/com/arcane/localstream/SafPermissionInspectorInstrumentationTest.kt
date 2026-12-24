@@ -1,7 +1,11 @@
 package com.arcane.localstream
 
+import android.app.Application
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.arcane.localstream.data.LocalStreamStore
+import com.arcane.localstream.ui.LocalStreamViewModel
 import com.arcane.localstream.saf.PersistedSafGrant
 import com.arcane.localstream.saf.SafPermissionInspector
 import org.junit.Assert.assertEquals
@@ -49,5 +53,19 @@ class SafPermissionInspectorInstrumentationTest {
             .distinctBy { it.uri }
             .sortedBy { it.uri }
         assertEquals(expected, SafPermissionInspector.snapshot(resolver))
+    }
+
+    @Test
+    fun appDoesNotRegisterTreeWhenAndroidCannotPersistReadGrant() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val app = context.applicationContext as Application
+        val store = LocalStreamStore.getInstance(context)
+        val beforeIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
+        val uri = Uri.parse("content://no.such.provider/tree/no_grant_${System.currentTimeMillis()}")
+
+        LocalStreamViewModel(app).registerSafTree(uri, "Must not be added", requestWrite = false)
+
+        val afterIds = kotlinx.coroutines.runBlocking { store.getShares().map { it.id }.toSet() }
+        assertEquals("A share must not be created without a persisted read grant", beforeIds, afterIds)
     }
 }
