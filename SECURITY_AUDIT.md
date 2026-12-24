@@ -32,7 +32,7 @@
 | REL-05 | Clear logs only cleared fallback | Fixed for active SharedPreferences backend. | Persistence/restart test. |
 | REL-06 | Auto-stop selection not passed to service | Fixed; selected duration is passed to foreground service. | Device test each duration and process recreation. |
 | REL-07 | Scoped-key controls incomplete | Scope, expiry and max-use controls exist. | Verify scope/key-pin behavior end-to-end. |
-| REL-08 | Path-level rule editing incomplete | **Still incomplete.** Current UI primarily edits share-root rules; policy engine supports exact/ancestor paths. | Add safe folder/file rule editor or explicitly defer feature. |
+| REL-08 | Path-level rule editing incomplete | **Implemented in this branch.** Shares & Rules can create/edit exact relative folder/file rules for read, write, delete, visibility, download and key policy; duplicate share/path rules are replaced. | Exercise nested rules with a real/fake SAF tree and verify server-side enforcement. |
 | REL-09 | Analytics not exposed | Counters remain internal/in-memory. | Decide whether to keep internal-only or build a documented analytics feature. |
 | REL-10 | Server-owned jobs not cancelled | Server shutdown joins pending audit jobs and cancels its log scope; service cancels service scope. | Verify stop/restart and process lifecycle on device. |
 
