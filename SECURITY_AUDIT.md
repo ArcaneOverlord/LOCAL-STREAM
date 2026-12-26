@@ -1,55 +1,63 @@
-# Local Stream — Security Review and Remediation Status
+# LOCAL-STREAM — Security Review and Remediation Status
 
-Baseline: main merge commit 02fe7e28836c38cdbc97157e1c41a0bf91298dc1.
-Remediation under review: PR #9, feat/phase-0-to-3-completion.
-This document records source-level findings and their current remediation state. PR #9 still requires CI and physical-device validation; this is not a penetration-test certification.
+**Review baseline:** Original static audit of the 22 December 2026 source tree, followed by source review of the Phase 0–3 remediation and the folder-revocation work in PRs #10 and #11.  
+**Current review branch:** `security/comprehensive-hardening-saf-inspector`  
+**Review date:** 24 December 2026  
+**Status:** Source changes and regression tests added; exact-commit build, CI and device validation are still pending. This is not a penetration-test certification.
 
-## Findings from the previous audit
+## Previous security findings — current source assessment
 
-| Finding | Previous risk | PR #9 source status | Remaining validation |
+| ID | Finding | Current source status | Remaining evidence |
 |---|---|---|---|
-| Hosted browser stored XSS via innerHTML | High | [x] Rows use createElement/textContent; no untrusted metadata is interpolated into innerHTML; scripts/styles are external assets under a strict same-origin CSP | Add malicious-filename fixture and browser/device regression |
-| Bundle bypassed per-entry read policy | High | [x] Bundle uses PolicyEngine READ_META for every entry and reports only visible counts | Real SAF nested-rule test |
-| Upload/delete used STREAM_INLINE | High | [x] Routes use UPLOAD_WRITE / DELETE_ITEM | Exercise allowed and denied mutations against real SAF |
-| Unbounded uploads | High | [x] 100 MiB body ceiling, 2 concurrent uploads, 120-second timeout, null output stream fails, partial cleanup attempted | Provider-specific cancellation and cleanup test |
-| Exception details returned to clients | High | [x] Generic INTERNAL_ERROR response; stack trace logged locally | Verify response redaction with injected provider failure |
-| Query-string API credentials | High | [x] Removed query key support; hosted fetch requests use Authorization header | Inspect browser network/history and compatibility behavior |
-| Wildcard CORS | Medium | [x] CORS plugin removed; hosted page/API are same-origin | Confirm no required cross-origin client exists |
-| Unbounded rate-limit map | Medium | [x] Stale entries pruned and map has a hard 4,096-client capacity | High-cardinality/concurrent traffic test |
-| Unbounded SAF scan | Medium | [x] Depth, entry, byte and duration budgets; cancellation; pagination and truncation metadata | Provider behavior and large-tree device test |
-| Master key always visible in Keys UI | Medium | [x] Master key is masked by default and requires an explicit reveal; copy remains a deliberate action | Mask/reveal UX remains a separate UI hardening item |
-| Query key audit redaction | Medium | [x] Query keys are no longer accepted; persisted audit paths strip query strings | Assert no secret material in all audit fields |
+| SEC-01 | Stored XSS in hosted file listing | **Fixed in source.** DOM rows use safe node creation/textContent, external same-origin assets and restrictive CSP. | Add a real malicious-filename SAF provider fixture and browser regression. |
+| SEC-02 | Bundle bypassed per-entry read policy | **Fixed in source.** Each entry is evaluated with `READ_META`; hidden/denied entries are omitted. | Exercise mixed nested rules with a real or deterministic fake SAF provider. |
+| SEC-03 | Upload/delete used read policy action | **Fixed in source.** Upload and delete use `UPLOAD_WRITE` and `DELETE_ITEM`. | Test allowed and denied mutations against a provider with write support. |
+| SEC-04 | Unbounded uploads | **Fixed in source.** 100 MiB streaming cap, declared-length early rejection, two-upload concurrency cap, 120-second timeout, null output-stream failure and best-effort partial cleanup. | Test chunked over-limit upload, provider failure, cancellation and partial cleanup. |
+| SEC-05 | Exception detail disclosure | **Fixed in source.** Generic client error response; diagnostic details remain local. | Inject provider/runtime failures and assert no paths or exception messages reach clients. |
+| SEC-06 | API credentials in query strings | **Fixed in source.** Only Authorization/X-API-Key headers are accepted; hosted fetch uses Authorization; audit path excludes query. | Inspect browser network/history and assert audit records never contain credentials. |
+| SEC-07 | Master key visible by default | **Fixed in source.** Keys UI masks by default; this branch auto-hides a revealed key after 30 seconds. | Verify lifecycle/navigation and screen-capture behavior on device. |
+| SEC-08 | Wildcard CORS | **Fixed in source.** CORS plugin removed; hosted UI is same-origin. | Confirm no supported cross-origin client is required. |
+| SEC-09 | Unbounded rate-limit state | **Hardened in this branch.** New synchronized bounded limiter caps client state and prunes stale clients; concurrent capacity tests added. | Verify HTTP 429/503 behavior under device/network load. |
+| SEC-10 | Unbounded SAF scans | **Fixed in source.** Depth, entry, byte and duration budgets, cancellation, pagination and truncation metadata. | Large-tree/provider matrix and cancellation tests. |
+| SEC-11 | Ambiguous path canonicalization | **Hardened in source.** Single-decoding contract; rejects traversal, encoded separators, backslashes, NUL, percent-encoded ambiguity, empty segments and foreign prefixes. | Fuzz encoded and double-encoded paths through actual Ktor routing, not only PathGuard unit tests. |
 
-- [x] Kotlin serialization compiler plugin is enabled; generated serializers are covered by JVM round-trip tests. This addresses the runtime failure mode where Ktor could not serialize API DTOs and return HTTP 500 for tree/error responses.
+## Reliability and feature findings
 
-## Phase 2/3 reliability corrections
+| ID | Finding | Current source assessment | Remaining work |
+|---|---|---|---|
+| REL-01 | Null SAF output stream reported as upload success | Fixed; null stream fails upload. | Provider test. |
+| REL-02 | Partial upload cleanup | Fixed best-effort cleanup on failure/cancel/timeout. | Provider-specific deletion test. |
+| REL-03 | Ambiguous Room/SharedPreferences persistence | Explicit SharedPreferences JSON backend; inactive Room path removed. | Confirm no deployed Room database requires migration before release. |
+| REL-04 | Key max-use persistence/enforcement | Fixed; maxUses/usesCount persisted and use consumption synchronized. | Multi-request/device persistence tests. |
+| REL-05 | Clear logs only cleared fallback | Fixed for active SharedPreferences backend. | Persistence/restart test. |
+| REL-06 | Auto-stop selection not passed to service | Fixed; selected duration is passed to foreground service. | Device test each duration and process recreation. |
+| REL-07 | Scoped-key controls incomplete | Scope, expiry and max-use controls exist. | Verify scope/key-pin behavior end-to-end. |
+| REL-08 | Path-level rule editing incomplete | **Implemented in this branch.** Shares & Rules can create/edit exact relative folder/file rules for read, write, delete, visibility, download and key policy; duplicate share/path rules are replaced. | Exercise nested rules with a real/fake SAF tree and verify server-side enforcement. |
+| REL-09 | Analytics not exposed | Counters remain internal/in-memory. | Decide whether to keep internal-only or build a documented analytics feature. |
+| REL-10 | Server-owned jobs not cancelled | Server shutdown joins pending audit jobs and cancels its log scope; service cancels service scope. | Verify stop/restart and process lifecycle on device. |
 
-- [x] Upload rejects a null SAF output stream and does not report success unless writing and closing complete.
-- [x] Failed or cancelled upload attempts best-effort deletion of the partial document.
-- [x] API key maxUses and usesCount persist in the selected SharedPreferences backend.
-- [x] Key use is consumed under a synchronization lock and denied when expired, inactive or exhausted.
-- [x] clearLogs clears the active persistence backend.
-- [x] Auto-stop preference is persisted and passed to the foreground service.
-- [x] Server stop cancels the audit logging coroutine scope.
-- [x] Persistence now explicitly uses SharedPreferences JSON. The prior Room code-generation path was commented out and not selected by the shipped build; the unused Room source/dependencies were removed to avoid a false dual-backend claim.
+## Additional current risks
 
-## Remaining risks and limitations
+1. **Transport security:** the embedded server is plain HTTP. Credentials and files are not encrypted in transit. Do not expose it on untrusted networks without a separately reviewed TLS/tunnel architecture.
+2. **Hosted large-file buffering:** browser transfers use fetch + Blob URLs. Very large files may consume substantial browser memory; a streaming browser design remains desirable.
+3. **SAF provider diversity:** providers differ in grant behavior, metadata, Range support, writes, deletes and cancellation.
+4. **Revocation and active transfers:** registration removal and stale-page cleanup block subsequent requests, but an already-open response may continue until its stream closes. This requires an explicit cancellation test and likely per-share active-transfer cancellation.
+5. **SAF diagnostics:** the in-app inspector reports Android's persisted grants only. It does not enumerate transient grants and does not prove that a provider can open a document.
+6. **Room migration:** SharedPreferences JSON is the selected backend. No migration from a historical Room database is included.
+7. **Rate-limit algorithm:** fixed-window limiting can permit bursts at window boundaries; state is bounded and concurrency-safe but not a token bucket.
+8. **Feature completeness:** path-level rules and user-visible analytics remain incomplete.
 
-1. **HTTP transport:** the server is LAN HTTP. Credentials and media are not encrypted in transit. Do not expose the server on an untrusted network.
-2. **Browser Blob buffering:** hosted download/stream actions use fetch + Blob URLs to keep credentials out of query strings. Large files may require substantial browser memory.
-3. **SAF provider diversity:** providers may reject writes, report inaccurate sizes, ignore deletion, or behave differently for Range requests. A real-device provider matrix remains necessary.
-4. **Master-key visibility:** the Android Keys screen still displays the master secret when opened. Mask-by-default and explicit reveal are not yet implemented.
-5. **Rate limiter:** fixed-window, not a sliding window/token bucket. It is bounded but may permit bursts around window boundaries.
-6. **Hosted browser feature scope:** share ID is entered manually; analytics, path-specific rule editing and advanced scoped-key controls are incomplete.
-7. **Room migration:** the previous Room implementation was not active in the shipped build configuration. No migration from a generated Room database is included; confirm actual deployed data before changing persistence again.
+## Validation matrix — required before release
 
-## Required validation before release
+- [ ] Exact-commit CI: `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:testDebugUnitTest`, `:app:lintDebug`.
+- [ ] Inspect connected instrumentation XML and logs; record device/API/commit and exact pass/fail/skip counts.
+- [ ] SAF: real picker-issued read-only and read/write grants; verify inspector before/after revoke; confirm exact URI disappears.
+- [ ] SAF: nested folders, unusual names, hidden/restricted entries, revoked/missing provider, stream/download, Range, bundle, upload, delete and cancellation.
+- [ ] Security: malicious filename/XSS fixture, mixed-policy bundle, route authorization matrix, query-key rejection, generic error redaction.
+- [ ] Resource controls: oversized fixed-length and chunked uploads, concurrent uploads, large trees, high-cardinality clients, interrupted transfers.
+- [ ] Lifecycle: manual Stop, all auto-stop options, process recreation, lock release, server restart.
+- [ ] Build: Code On The Go/AndroidIDE and minified release build.
+- [ ] Dependency vulnerability/CVE scan and controlled LAN security review.
+- [ ] Active transfer: revoke a folder during an in-progress download and verify that transfer is terminated or explicitly document its bounded completion behavior.
 
-- CI: assembleDebug, assembleDebugAndroidTest, testDebugUnitTest and lintDebug on the exact PR commit.
-- Device: run the expanded instrumentation suite and inspect the XML report and LOCAL_STREAM_TEST logs.
-- SAF: test a real user-selected tree, nested folders, unusual filenames, hidden/restricted entries, stream/download, Range, bundle, upload, delete and cancellation.
-- Lifecycle: test manual Stop, each auto-stop option, process recreation and lock cleanup.
-- Build: test AndroidIDE / Code On The Go and release/R8 behavior.
-- Security: run a dependency vulnerability scan and a controlled LAN security review.
-
-A successful compile or a passing synthetic test is not a substitute for the physical-device and provider validation above.
+**Release rule:** Source changes and passing synthetic tests do not by themselves close a finding. Close each item only with exact-commit test evidence or documented manual verification. Never represent this static review as a penetration test.

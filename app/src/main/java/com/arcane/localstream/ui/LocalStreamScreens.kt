@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -55,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +74,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arcane.localstream.BuildConfig
 import com.arcane.localstream.data.AccessRuleEntity
 import com.arcane.localstream.data.AuditLogEntity
 import com.arcane.localstream.data.DownloadPolicy
@@ -77,6 +82,12 @@ import com.arcane.localstream.data.KeyPolicy
 import com.arcane.localstream.data.ShareEntity
 import com.arcane.localstream.data.Visibility
 import com.arcane.localstream.service.ServerStatus
+import com.arcane.localstream.saf.PersistedSafGrant
+import com.arcane.localstream.saf.PathGuard
+import com.arcane.localstream.saf.PathGuardResult
+import kotlinx.coroutines.delay
+import java.util.Date
+import java.text.DateFormat
 import com.arcane.localstream.ui.qr.QrMatrixEncoder
 import com.arcane.localstream.ui.theme.ObsidianTokens
 import java.util.UUID
@@ -234,6 +245,10 @@ fun LocalStreamApp(
                 AppTab.SETTINGS -> SettingsTab(
                     port = state.port,
                     autoStopLabel = state.autoStopLabel,
+                    persistedSafGrants = state.persistedSafGrants,
+                    refreshedAtEpochMs = state.safPermissionsRefreshedAtEpochMs,
+                    inspectorError = state.safPermissionInspectorError,
+                    onRefreshSafPermissions = viewModel::refreshSafPermissions,
                     onPortChange = viewModel::setPort,
                     onAutoStopChange = viewModel::setAutoStopLabel
                 )
@@ -654,7 +669,7 @@ private fun SharesRulesTab(
                                 activeShare = share
                             }
                         ) {
-                            Text("Edit root rule")
+                            Text("Edit rules")
                         }
                         OutlinedButton(
                             onClick = { pendingRevokeShare = share },
@@ -700,29 +715,52 @@ private fun SharesRulesTab(
     }
 
     activeShare?.let { share ->
-        val existingRoot = rules.firstOrNull { it.relativePath == "" } ?: AccessRuleEntity(
-            id = "rule_${UUID.randomUUID().toString().take(8)}",
-            shareId = share.id,
-            relativePath = "",
-            visibility = share.defaultVisibility,
-            allowRead = true,
-            allowWrite = false,
-            allowDelete = false,
-            downloadPolicy = share.defaultDownloadPolicy,
-            keyPolicy = share.defaultKeyPolicy
-        )
-        var visibility by remember(existingRoot.id) { mutableStateOf(existingRoot.visibility) }
-        var downloadPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.downloadPolicy) }
-        var keyPolicy by remember(existingRoot.id) { mutableStateOf(existingRoot.keyPolicy) }
-        var requiredKeyId by remember(existingRoot.id) { mutableStateOf(existingRoot.requiredKeyId.orEmpty()) }
-        var allowWrite by remember(existingRoot.id) { mutableStateOf(existingRoot.allowWrite) }
+        val shareRules = rules.filter { it.shareId == share.id }
+        val rootRule = shareRules.firstOrNull { it.relativePath.isBlank() } ?: remember(share.id) {
+            AccessRuleEntity(
+                id = "rule_${share.id}_root",
+                shareId = share.id,
+                relativePath = "",
+                visibility = share.defaultVisibility,
+                allowRead = true,
+                allowWrite = false,
+                allowDelete = false,
+                downloadPolicy = share.defaultDownloadPolicy,
+                keyPolicy = share.defaultKeyPolicy
+            )
+        }
+        var rulePath by remember(share.id) { mutableStateOf("") }
+        val normalizedPathResult = PathGuard.normalizeRelativePath(if (rulePath.isEmpty()) "" else rulePath)
+        val normalizedRulePath = (normalizedPathResult as? PathGuardResult.Valid)?.normalizedPath
+        val selectedRule = shareRules.firstOrNull { it.relativePath == normalizedRulePath } ?: rootRule
+        var visibility by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.visibility) }
+        var downloadPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.downloadPolicy) }
+        var keyPolicy by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.keyPolicy) }
+        var requiredKeyId by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.requiredKeyId.orEmpty()) }
+        var allowRead by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowRead) }
+        var allowWrite by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowWrite) }
+        var allowDelete by remember(selectedRule.id, rulePath) { mutableStateOf(selectedRule.allowDelete) }
 
         AlertDialog(
             onDismissRequest = { activeShare = null },
             containerColor = ObsidianTokens.SurfaceContainerHigh,
             title = { Text("Rule · ${share.alias}", color = ObsidianTokens.OnSurface) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = rulePath,
+                        onValueChange = { rulePath = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Relative folder/file path (blank = root)") },
+                        supportingText = { Text("Exact paths inherit to descendants only when they are folders. Example: Documents/Private") },
+                        singleLine = true
+                    )
+                    if (normalizedRulePath == null) {
+                        Text("Invalid path. Remove traversal, empty segments, encoded separators and backslashes.", color = ObsidianTokens.Error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Visibility: ${visibility.name}", color = ObsidianTokens.OnSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Visibility.values().forEach { v ->
@@ -753,29 +791,52 @@ private fun SharesRulesTab(
                         label = { Text("Required key ID (optional)") },
                         singleLine = true
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Allow write (requires SAF grant)", color = ObsidianTokens.OnSurface)
-                        Switch(checked = allowWrite, onCheckedChange = { allowWrite = it })
+                    listOf(
+                        Triple("Allow read", allowRead, { value: Boolean -> allowRead = value }),
+                        Triple("Allow write (requires SAF grant)", allowWrite, { value: Boolean -> allowWrite = value }),
+                        Triple("Allow delete (requires SAF grant)", allowDelete, { value: Boolean -> allowDelete = value })
+                    ).forEach { (label, checked, onChange) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(label, color = ObsidianTokens.OnSurface)
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = onChange,
+                                enabled = label == "Allow read" || share.hasPersistableWrite
+                            )
+                        }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onSaveRule(
-                        existingRoot.copy(
-                            visibility = visibility,
-                            downloadPolicy = downloadPolicy,
-                            keyPolicy = keyPolicy,
-                            requiredKeyId = requiredKeyId.trim().ifBlank { null },
-                            allowWrite = allowWrite && share.hasPersistableWrite
+                TextButton(
+                    onClick = {
+                        val path = normalizedRulePath ?: return@TextButton
+                        val existing = shareRules.firstOrNull { it.relativePath == path }
+                        val base = existing ?: if (path.isBlank()) rootRule else AccessRuleEntity(
+                            id = "rule_${UUID.randomUUID().toString().take(8)}",
+                            shareId = share.id,
+                            relativePath = path
                         )
-                    )
-                    activeShare = null
-                }) {
+                        onSaveRule(
+                            base.copy(
+                                relativePath = path,
+                                visibility = visibility,
+                                allowRead = allowRead,
+                                downloadPolicy = downloadPolicy,
+                                keyPolicy = keyPolicy,
+                                requiredKeyId = requiredKeyId.trim().ifBlank { null },
+                                allowWrite = allowWrite && share.hasPersistableWrite,
+                                allowDelete = allowDelete && share.hasPersistableWrite
+                            )
+                        )
+                        activeShare = null
+                    },
+                    enabled = normalizedRulePath != null
+                ) {
                     Text("Save", color = ObsidianTokens.Primary)
                 }
             },
@@ -799,6 +860,12 @@ private fun KeysManagerTab(
     var ttlHoursInput by remember { mutableStateOf("24") }
     var maxUsesInput by remember { mutableStateOf("") }
     var revealMasterKey by remember { mutableStateOf(false) }
+    LaunchedEffect(revealMasterKey) {
+        if (revealMasterKey) {
+            delay(30_000L)
+            revealMasterKey = false
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -1010,13 +1077,20 @@ private fun LogsTab(
 private fun SettingsTab(
     port: Int,
     autoStopLabel: String,
+    persistedSafGrants: List<PersistedSafGrant>,
+    refreshedAtEpochMs: Long?,
+    inspectorError: String?,
+    onRefreshSafPermissions: () -> Unit,
     onPortChange: (Int) -> Unit,
     onAutoStopChange: (String) -> Unit
 ) {
+    if (BuildConfig.DEBUG) {
+        LaunchedEffect(Unit) { onRefreshSafPermissions() }
+    }
     var portText by remember(port) { mutableStateOf(port.toString()) }
 
     Column(
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = ObsidianTokens.OnSurface)
@@ -1039,6 +1113,74 @@ private fun SettingsTab(
                     label = { Text(label) }
                 )
             }
+        }
+        if (BuildConfig.DEBUG) {
+        HairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
+        Text("SAF permission inspector (debug testing)", style = MaterialTheme.typography.titleLarge, color = ObsidianTokens.OnSurface)
+        Text(
+            "Read-only diagnostic of Android persisted folder grants. It does not change permissions or prove that a provider can open a file; temporary grants are not listed.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ObsidianTokens.OnSurfaceVariant
+        )
+        OutlinedButton(onClick = onRefreshSafPermissions) {
+            Icon(Icons.Default.Refresh, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Refresh permissions")
+        }
+        refreshedAtEpochMs?.let { checkedAt ->
+            Text(
+                "Last checked: ${DateFormat.getTimeInstance().format(Date(checkedAt))}",
+                style = MaterialTheme.typography.labelSmall,
+                color = ObsidianTokens.OnSurfaceVariant
+            )
+        }
+        inspectorError?.let { error ->
+            Text(error, style = MaterialTheme.typography.bodySmall, color = ObsidianTokens.Error)
+        }
+        Text(
+            "Persisted grants: ${persistedSafGrants.size}",
+            style = MaterialTheme.typography.titleMedium,
+            color = ObsidianTokens.OnSurface
+        )
+        if (persistedSafGrants.isEmpty()) {
+            Text(
+                "No persisted SAF folder grants were reported at the last refresh.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ObsidianTokens.OnSurfaceVariant
+            )
+        } else {
+            persistedSafGrants.forEach { grant ->
+                Surface(
+                    color = ObsidianTokens.SurfaceContainerLow,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ObsidianTokens.OutlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            grant.uri,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ObsidianTokens.OnSurface,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Read: ${if (grant.canRead) "GRANTED" else "NO"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (grant.canRead) ObsidianTokens.Primary else ObsidianTokens.Error
+                            )
+                            Text(
+                                "Write: ${if (grant.canWrite) "GRANTED" else "NO"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (grant.canWrite) ObsidianTokens.Primary else ObsidianTokens.OnSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }

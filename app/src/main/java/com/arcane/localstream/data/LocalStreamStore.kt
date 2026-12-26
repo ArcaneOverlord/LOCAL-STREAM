@@ -77,7 +77,10 @@ class LocalStreamStore private constructor(context: Context) {
 
 
     suspend fun upsertRule(rule: AccessRuleEntity) {
-        val updated = _rules.value.filterNot { it.id == rule.id } + rule
+        // A share may have only one effective rule per exact path. Replace by ID or path.
+        val updated = _rules.value.filterNot {
+            it.id == rule.id || (it.shareId == rule.shareId && it.relativePath == rule.relativePath)
+        } + rule
         _rules.value = updated
         saveRules(updated)
     }

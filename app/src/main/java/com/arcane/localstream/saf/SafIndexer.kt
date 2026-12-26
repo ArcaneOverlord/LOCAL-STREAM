@@ -58,13 +58,9 @@ class SafIndexer(private val context: Context) {
             if (depth > limits.maxDepth) { truncationReason = "MAX_DEPTH"; return }
 
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
-            val cursor: Cursor? = try {
-                resolver.query(childrenUri, projection, null, null, null)
-            } catch (_: SecurityException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                null
-            }
+            // Do not turn permission denial into an apparently successful empty listing.
+            // SecurityException is mapped by the server to HTTP 410 so hosted clients clear stale rows.
+            val cursor: Cursor? = resolver.query(childrenUri, projection, null, null, null)
 
             cursor?.use { c ->
                 val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
