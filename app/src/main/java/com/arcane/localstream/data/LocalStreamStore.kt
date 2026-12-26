@@ -317,7 +317,7 @@ class LocalStreamStore private constructor(context: Context, preferencesName: St
             }
 
         /**
-         * Creates a store backed by instrumentation-package preferences, never the
+         * Creates a store backed by a dedicated test preference namespace, never the
          * user's production share database. Clears the dedicated test namespace
          * before each test so fixtures cannot survive or leak between test cases.
          */
