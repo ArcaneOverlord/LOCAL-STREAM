@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-class LocalStreamStore private constructor(context: Context) {
+class LocalStreamStore private constructor(context: Context, preferencesName: String = "local_stream_store_v1") {
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
