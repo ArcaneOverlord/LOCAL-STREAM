@@ -48,7 +48,7 @@ class HostedServerInstrumentationTest {
     }
 
     private fun rawRequest(port: Int, method: String, path: String, headers: Map<String, String> = emptyMap()): String {
-        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        val connection = URL("http://localhost:$port$path").openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = method
             connection.connectTimeout = 5_000
