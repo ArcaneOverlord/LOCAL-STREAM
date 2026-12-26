@@ -8,10 +8,10 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-class LocalStreamStore private constructor(context: Context) {
+class LocalStreamStore private constructor(context: Context, preferencesName: String = "local_stream_store_v1") {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("local_stream_store_v1", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     private val _shares = MutableStateFlow(loadShares())
     private val _rules = MutableStateFlow(loadRules())
@@ -315,5 +315,20 @@ class LocalStreamStore private constructor(context: Context) {
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: LocalStreamStore(context).also { INSTANCE = it }
             }
+
+        /**
+         * Creates a store backed by a dedicated test preference namespace, never the
+         * user's production share database. Clears the dedicated test namespace
+         * before each test so fixtures cannot survive or leak between test cases.
+         */
+        internal fun createIsolatedForTesting(context: Context): LocalStreamStore {
+            val testContext = context.applicationContext
+            val preferencesName = "local_stream_instrumentation_test_v1"
+            testContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .commit()
+            return LocalStreamStore(testContext, preferencesName)
+        }
     }
 }

@@ -73,6 +73,48 @@ class PolicyEngineTest {
         assertEquals("DENY_DOWNLOAD", (unimplementedSelected as PolicyDecision.Deny).code)
     }
 
+    @Test fun streamOnlyAllowsInlineReadButNeverAttachmentDownload() {
+        val streamOnly = rule(
+            "",
+            visibility = Visibility.PRIVATE,
+            download = DownloadPolicy.STREAM_ONLY,
+            key = KeyPolicy.MASTER_KEY
+        )
+        val auth = AuthContext(
+            providedKey = "master-secret",
+            masterKeyPlaintext = "master-secret",
+            nowEpochMs = 10_000L
+        )
+
+        val stream = engine.evaluate(
+            share, "private.txt", RequestedAction.STREAM_INLINE,
+            listOf(streamOnly), emptyList(), auth
+        )
+        assertTrue(stream is PolicyDecision.Allow)
+
+        val download = engine.evaluate(
+            share, "private.txt", RequestedAction.DOWNLOAD_ATTACHMENT,
+            listOf(streamOnly), emptyList(), auth
+        )
+        assertEquals("DENY_DOWNLOAD", (download as PolicyDecision.Deny).code)
+    }
+
+    @Test fun allDownloadPolicyAllowsAttachmentForAuthorizedMasterKey() {
+        val downloadable = rule(
+            "",
+            visibility = Visibility.PRIVATE,
+            download = DownloadPolicy.ALL,
+            key = KeyPolicy.MASTER_KEY
+        )
+        val decision = engine.evaluate(
+            share, "private.txt", RequestedAction.DOWNLOAD_ATTACHMENT,
+            listOf(downloadable), emptyList(),
+            AuthContext("master-secret", "master-secret", nowEpochMs = 10_000L)
+        )
+        assertTrue(decision is PolicyDecision.Allow)
+        assertTrue((decision as PolicyDecision.Allow).allowAttachment)
+    }
+
     @Test fun privateShareCannotDisableAuthenticationWithNoKeyPolicy() {
         val privateNoKey = rule("", visibility = Visibility.PRIVATE, key = KeyPolicy.NO_KEY)
         val decision = engine.evaluate(
