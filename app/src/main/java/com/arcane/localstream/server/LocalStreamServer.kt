@@ -69,7 +69,8 @@ data class TreeItemDto(
     val mimeType: String,
     val isDirectory: Boolean,
     val sizeBytes: Long,
-    val lastModifiedEpochMs: Long
+    val lastModifiedEpochMs: Long,
+    val canDownload: Boolean = false
 )
 
 @Serializable
@@ -220,7 +221,15 @@ class LocalStreamServer(
                             mimeType = it.mimeType,
                             isDirectory = it.isDirectory,
                             sizeBytes = it.sizeBytes,
-                            lastModifiedEpochMs = it.lastModifiedEpochMs
+                            lastModifiedEpochMs = it.lastModifiedEpochMs,
+                            canDownload = policyEngine.evaluate(
+                                share = share,
+                                rawRelativePath = it.relativePath,
+                                action = RequestedAction.DOWNLOAD_ATTACHMENT,
+                                rules = rules,
+                                activeKeys = activeKeys,
+                                auth = auth
+                            ) is PolicyDecision.Allow
                         )
                     }
                     val nextOffset = (offset + pageItems.size).takeIf { it < visibleItems.size }
@@ -754,7 +763,7 @@ class LocalStreamServer(
     private fun buildHostedWebUiScript(): String = """
             document.getElementById('host-ip').textContent = location.host;
             document.getElementById('load-tree').addEventListener('click', loadTree);
-            document.getElementById('open-bundle').addEventListener('click', openBundle);
+            document.getElementById('open-bundle').addEventListener('click', exportInventory);
             document.getElementById('load-more').addEventListener('click', loadMore);
             document.getElementById('filter').addEventListener('input', renderRows);
             let currentItems = [];
@@ -900,21 +909,24 @@ class LocalStreamServer(
                   stream.type = 'button';
                   stream.textContent = 'Stream';
                   stream.addEventListener('click', () => openFile('stream', item.relativePath, false));
-                  const download = document.createElement('button');
-                  download.type = 'button';
-                  download.textContent = 'Download';
-                  download.addEventListener('click', () => openFile('download', item.relativePath, true));
-                  actions.append(stream, download);
+                  actions.append(stream);
+                  if(item.canDownload === true){
+                    const download = document.createElement('button');
+                    download.type = 'button';
+                    download.textContent = 'Download';
+                    download.addEventListener('click', () => openFile('download', item.relativePath, true));
+                    actions.append(download);
+                  }
                 }
                 row.append(name, type, size, actions);
                 tbody.appendChild(row);
               }
             }
-            async function openBundle(){
+            async function exportInventory(){
               const shareId = document.getElementById('share-id').value.trim();
               if(!shareId){ document.getElementById('status').textContent = 'Enter a Share ID.'; return; }
               const status = document.getElementById('status');
-              status.textContent = 'Preparing bundle...';
+              status.textContent = 'Preparing file inventory...';
               try {
                 const response = await fetch('/bundle/' + encodeURIComponent(shareId), { headers: requestHeaders() });
                 if(!response.ok){ status.textContent = showHttpError(response.status); return; }
@@ -922,14 +934,14 @@ class LocalStreamServer(
                 const objectUrl = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = objectUrl;
-                link.download = 'local-stream-' + shareId + '-bundle.txt';
+                link.download = 'local-stream-' + shareId + '-inventory.txt';
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
                 setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-                status.textContent = 'Bundle download ready.';
+                status.textContent = 'File inventory download ready.';
               } catch(_error) {
-                status.textContent = 'Bundle request failed. Check the server connection and try again.';
+                status.textContent = 'Inventory request failed. Check the server connection and try again.';
               }
             }
     """.trimIndent()
@@ -974,7 +986,7 @@ class LocalStreamServer(
               <input id="share-id" aria-label="Share ID" placeholder="Share ID (share_...)" />
               <input id="api-key" aria-label="Access key" type="password" autocomplete="off" placeholder="Access key" />
               <button id="load-tree" class="primary" type="button">Load Tree</button>
-              <button id="open-bundle" type="button">Bundle</button>
+              <button id="open-bundle" type="button">Export inventory</button>
             </div>
           </header>
           <main>
