@@ -88,7 +88,7 @@ class HostedServerInstrumentationTest {
     @Test
     fun hostedPageServesBrowserAndDownloadControls() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val server = LocalStreamServer(context, LocalStreamStore.getInstance(context))
+        val server = LocalStreamServer(context, LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context))
         val port = freePort()
         try {
             server.start(host = "127.0.0.1", port = port)
@@ -123,7 +123,7 @@ class HostedServerInstrumentationTest {
     @Test
     fun keyUsageQuotaFieldsPersistAndIncrement() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         val keyId = "instrumentation_key_${System.currentTimeMillis()}"
         try {
             store.upsertKey(
@@ -156,7 +156,7 @@ class HostedServerInstrumentationTest {
     fun hostedTreeRejectsMissingCredentialsWithoutLeakingShareData() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val shareId = "instrumentation_${System.currentTimeMillis()}"
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         val createdAt = System.currentTimeMillis()
         store.upsertShare(
             ShareEntity(
@@ -194,7 +194,7 @@ class HostedServerInstrumentationTest {
     @Test
     fun revokingTreeRegistrationRemovesAllAliasesRulesAndScopedKeysButPreservesOtherShares() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         val treeUri = "content://instrumentation.provider/tree/revoke_${System.currentTimeMillis()}"
         val firstId = "revoke_first_${System.currentTimeMillis()}"
         val duplicateId = "revoke_duplicate_${System.currentTimeMillis()}"
@@ -280,7 +280,7 @@ class HostedServerInstrumentationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val shareId = "instrumentation_disabled_${System.currentTimeMillis()}"
         val secretAlias = "Disabled private folder alias"
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         store.upsertShare(
             ShareEntity(
                 id = shareId,
@@ -323,7 +323,7 @@ class HostedServerInstrumentationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val shareId = "instrumentation_bundle_private_${System.currentTimeMillis()}"
         val secretAlias = "Private bundle alias"
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         store.upsertShare(
             ShareEntity(
                 id = shareId,
@@ -360,7 +360,7 @@ class HostedServerInstrumentationTest {
     @Test
     fun pathRuleUpsertReplacesSameSharePathInsteadOfCreatingDuplicates() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         val shareId = "instrumentation_rules_${System.currentTimeMillis()}"
         store.upsertShare(
             ShareEntity(
@@ -406,7 +406,7 @@ class HostedServerInstrumentationTest {
         traceMutationTest("1: test entered")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         traceMutationTest("2: before LocalStreamStore")
-        val store = LocalStreamStore.getInstance(context)
+        val store = LocalStreamStore.createIsolatedForTesting(InstrumentationRegistry.getInstrumentation().context)
         traceMutationTest("3: store ready")
         val shareId = "instrumentation_mutation_policy_${System.currentTimeMillis()}"
         traceMutationTest("4: before master key")
